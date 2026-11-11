@@ -39,8 +39,8 @@ export function Navbar() {
                                 active && "text-primary"
                             )}
                         >
-                            <Icon size={21} strokeWidth={active ? 2.5 : 2} />
-                            <span className="text-[10px] font-medium">
+                            <Icon size={20} strokeWidth={active ? 2.5 : 2} />
+                            <span className="text-[12px] font-medium">
                                 {item.label}
                             </span>
                         </Link>
