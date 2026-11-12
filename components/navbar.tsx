@@ -23,7 +23,7 @@ export function Navbar() {
     const pathname = usePathname()
 
     return (
-        <nav className=" inset-x-0 z-50 border-t bg-background/95 backdrop-blur-md">
+        <nav className="z-50 shrink-0 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
             <div className="mx-auto flex h-16 max-w-lg items-center justify-around">
                 {navItems.map((item) => {
                     const Icon = item.icon
