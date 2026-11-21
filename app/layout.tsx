@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
@@ -29,7 +30,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex h-dvh flex-col overflow-hidden">
         {children}
-        <Navbar />
+        <Suspense
+          fallback={
+            <nav
+              aria-hidden="true"
+              className="h-16 shrink-0 border-t bg-background/95 pb-[env(safe-area-inset-bottom)]"
+            />
+          }
+        >
+          <Navbar />
+        </Suspense>
       </body>
     </html>
   );

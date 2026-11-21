@@ -7,9 +7,10 @@
 @keyframes card-float {
   0%, 100% {
     transform: translateY(0);
+
   }
   50% {
-    transform: translateY(-5px);
+    transform: translateY(-4px);
   }
 }
 
@@ -17,8 +18,36 @@
   animation: card-float 3s ease-in-out infinite;
 }
 
+::view-transition-old(.page-exit) {
+  animation: 160ms ease-in both page-fade-out;
+}
+
+::view-transition-new(.page-enter) {
+  animation: 220ms ease-out both page-fade-in;
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .float-card {
+  .float-card,
+  ::view-transition-old(.page-exit),
+  ::view-transition-new(.page-enter) {
     animation: none;
   }
 }
@@ -100,6 +129,35 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.542 0.034 322.5);
+}
+
+* {
+  scrollbar-color: color-mix(in oklch, var(--primary) 72%, var(--card))
+    var(--background);
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid var(--background);
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--primary) 72%, var(--card));
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--background);
 }
 
 @layer base {
