@@ -1,34 +1,30 @@
 import { Suspense } from "react";
 import { PageTransition } from "@/app/page-transition";
 import { PersonProfileView } from "@/components/personProfileView";
-import { getPersonById, people } from "@/lib/people";
+import { getStudentById } from "@/lib/data/students";
 import { notFound } from "next/navigation";
 
 type PersonPageProps = {
   params: Promise<{ personId: string }>;
 };
 
-export function generateStaticParams() {
-  return people.map((person) => ({ personId: person.id }));
-}
-
 export default function PersonProfilePage({ params }: PersonPageProps) {
   return (
     <PageTransition>
       <Suspense fallback={<ProfileLoading />}>
-        <PersonProfile params={params} />
+        <StudentProfile params={params} />
       </Suspense>
     </PageTransition>
   );
 }
 
-async function PersonProfile({ params }: PersonPageProps) {
+async function StudentProfile({ params }: PersonPageProps) {
   const { personId } = await params;
-  const person = getPersonById(personId);
+  const student = await getStudentById(personId);
 
-  if (!person) notFound();
+  if (!student) notFound();
 
-  return <PersonProfileView initialPerson={person} />;
+  return <PersonProfileView student={student} />;
 }
 
 function ProfileLoading() {

@@ -1,6 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { generateClaimCode } from "@/lib/claims/claim-code";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const registrationSchema = z.object({
@@ -66,37 +67,76 @@ export async function POST(request: NextRequest) {
 
         const input = parsed.data;
 
-        // 3. Call the PostgreSQL transaction function.
-        const { data, error } = await supabaseAdmin.rpc(
+        // 3. Register the student before issuing any claim code.
+        const { data: registration, error: registrationError } = await supabaseAdmin.rpc(
             "register_student",
             {
                 p_submission_id: input.submissionId,
                 p_raw_data: body,
                 p_student: input.student,
-                p_profile: input.profile
+                p_profile: input.profile,
             }
         );
 
-        if (error) {
-            console.error("Registration RPC error:", error);
-
-            // PostgreSQL unique constraint violation.
-            if (error.code === "23505") {
-                return NextResponse.json(
-                    {
-                        error: "A student with this matric number or email already exists.",
-                    },
-                    { status: 409 }
-                );
-            }
-
+        if (registrationError) {
+            console.error("Registration RPC error:", registrationError);
             return NextResponse.json(
-                { error: "Could not process registration." },
+                { success: false, message: "Registration failed." },
                 { status: 500 }
             );
         }
 
-        return NextResponse.json(data, { status: 200 });
+        if (
+            !registration ||
+            typeof registration !== "object" ||
+            Array.isArray(registration) ||
+            typeof registration.duplicate !== "boolean" ||
+            typeof registration.studentId !== "string" ||
+            registration.studentId.length === 0
+        ) {
+            console.error("Registration RPC returned an invalid result.");
+            return NextResponse.json(
+                { success: false, message: "Registration failed." },
+                { status: 500 }
+            );
+        }
+
+        if (registration.duplicate) {
+            return NextResponse.json({
+                success: true,
+                duplicate: true,
+                studentId: registration.studentId,
+            });
+        }
+
+        const { code, codeHash } = generateClaimCode();
+        const expiresAt = new Date(
+            Date.now() + 24 * 60 * 60 * 1000
+        ).toISOString();
+
+        const { error: claimError } = await supabaseAdmin.rpc(
+            "issue_claim_code",
+            {
+                p_student_id: registration.studentId,
+                p_code_hash: codeHash,
+                p_expires_at: expiresAt,
+            }
+        );
+
+        if (claimError) {
+            console.error("Claim code RPC error:", claimError);
+            return NextResponse.json(
+                { success: false, message: "Unable to create linking code." },
+                { status: 500 }
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            duplicate: false,
+            studentId: registration.studentId,
+            claimCode: code,
+        });
 
     } catch (error) {
         console.error("Registration API error:", error);

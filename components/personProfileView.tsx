@@ -1,71 +1,60 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ProfilePhotoCarousel } from "@/components/profilePhotoCarousel";
-import { getSavedProfile } from "@/lib/profileStorage";
-import type { Person } from "@/lib/people";
+import type { DirectoryStudent } from "@/lib/data/students";
 
 type PersonProfileViewProps = {
-  initialPerson: Person;
+  student: DirectoryStudent;
 };
 
 function formatProfileValue(value: string | string[] | null) {
   return Array.isArray(value) ? value.join(", ") : value ?? "";
 }
 
-export function PersonProfileView({
-  initialPerson,
-}: PersonProfileViewProps) {
-  const [person, setPerson] = useState(initialPerson);
-  const [storageError, setStorageError] = useState("");
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toLocaleUpperCase() ?? "")
+    .join("");
+}
 
-  useEffect(() => {
-    if (initialPerson.id !== "me") return;
-
-    const timeoutId = window.setTimeout(() => {
-      try {
-        const savedProfile = getSavedProfile(initialPerson.id);
-        if (savedProfile) setPerson(savedProfile);
-      } catch (error) {
-        setStorageError(
-          error instanceof Error
-            ? error.message
-            : "Could not load this profile.",
-        );
-      }
-    }, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [initialPerson]);
-
+export function PersonProfileView({ student }: PersonProfileViewProps) {
+  const profilePhoto = student.photos.find(
+    (photo) => photo.photo_type === "profile",
+  );
+  const additionalPhotos = student.photos.filter(
+    (photo) => photo.photo_type === "additional",
+  );
   const details = [
-    { label: "Bio", value: person.bio },
-    { label: "Personality traits", value: person.personality_traits },
-    { label: "Hobbies", value: person.hobbies },
-    { label: "Free time activities", value: person.free_time_activities },
-    { label: "Sports", value: person.sports },
-    { label: "Music genres", value: person.music_genres },
-    { label: "Music artists", value: person.music_artists },
-    { label: "Favourite media", value: person.favourite_media },
-    { label: "Conversation topics", value: person.conversation_topics },
-    { label: "Interesting fact", value: person.interesting_fact },
-    { label: "Wants to try", value: person.wants_to_try },
-    { label: "Social personality", value: person.social_personality },
-    { label: "Ideal free day", value: person.ideal_free_day },
-    { label: "Passion", value: person.passion },
+    { label: "Department", value: student.department },
+    { label: "Academic level", value: student.academic_level },
+    { label: "Bio", value: student.bio },
+    { label: "Personality traits", value: student.personality_traits },
+    { label: "Hobbies", value: student.hobbies },
+    { label: "Free time activities", value: student.free_time_activities },
+    { label: "Sports", value: student.sports },
+    { label: "Music genres", value: student.music_genres },
+    { label: "Music artists", value: student.music_artists },
+    { label: "Favourite media", value: student.favourite_media },
+    { label: "Conversation topics", value: student.conversation_topics },
+    { label: "Interesting fact", value: student.interesting_fact },
+    { label: "Wants to try", value: student.wants_to_try },
+    { label: "Social personality", value: student.social_personality },
+    { label: "Ideal free day", value: student.ideal_free_day },
+    { label: "Passion", value: student.passion },
     {
       label: "Preferred group activities",
-      value: person.preferred_group_activities,
+      value: student.preferred_group_activities,
     },
     {
       label: "Preferred conversation topics",
-      value: person.preferred_conversation_topics,
+      value: student.preferred_conversation_topics,
     },
-    { label: "Meeting preference", value: person.meeting_preference },
+    { label: "Meeting preference", value: student.meeting_preference },
   ];
 
   return (
@@ -78,32 +67,25 @@ export function PersonProfileView({
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to directory
         </Link>
-        {person.id === "me" && (
-          <Link
-            href="/profile"
-            className="inline-flex min-h-10 items-center self-start rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Edit your profile
-          </Link>
-        )}
-
-        {storageError && (
-          <p role="alert" className="text-sm text-destructive">
-            {storageError}
-          </p>
-        )}
 
         <Card className="gap-0 overflow-hidden p-0 shadow-2xl shadow-black">
           <div className="grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-            <div className="relative aspect-square w-full overflow-hidden md:aspect-auto md:min-h-96">
-              <Image
-                src={person.src}
-                alt={person.alt}
-                fill
-                priority
-                sizes="(max-width: 768px) 100vw, 40vw"
-                className="object-cover object-[center_30%]"
-              />
+            <div className="relative aspect-square w-full overflow-hidden bg-muted md:aspect-auto md:min-h-96">
+              {profilePhoto ? (
+                <Image
+                  src={profilePhoto.url}
+                  alt={student.display_name}
+                  fill
+                  priority
+                  unoptimized
+                  sizes="(max-width: 768px) 100vw, 40vw"
+                  className="object-cover object-[center_30%]"
+                />
+              ) : (
+                <div className="flex size-full min-h-72 items-center justify-center bg-primary/10 text-7xl font-semibold text-primary">
+                  {getInitials(student.display_name)}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-6 p-6 sm:p-8">
@@ -112,7 +94,7 @@ export function PersonProfileView({
                   Student profile
                 </p>
                 <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">
-                  {person.display_name}
+                  {student.display_name}
                 </h1>
               </div>
 
@@ -142,11 +124,14 @@ export function PersonProfileView({
                 More photos
               </h2>
               <p className="text-sm text-muted-foreground">
-                Photos shared by {person.display_name}
+                Photos shared by {student.display_name}
               </p>
             </div>
-            {person.photos.length > 0 ? (
-              <ProfilePhotoCarousel photos={person.photos} />
+            {additionalPhotos.length > 0 ? (
+              <ProfilePhotoCarousel
+                photos={additionalPhotos}
+                studentName={student.display_name}
+              />
             ) : (
               <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
                 No additional photos yet.

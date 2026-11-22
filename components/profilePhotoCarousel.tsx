@@ -8,23 +8,28 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-import type { Person } from "@/lib/people";
+import type { DirectoryPhoto } from "@/lib/data/students";
 
 type ProfilePhotoCarouselProps = {
-  photos: Person["photos"];
+  photos: DirectoryPhoto[];
+  studentName: string;
 };
 
-export function ProfilePhotoCarousel({ photos }: ProfilePhotoCarouselProps) {
+export function ProfilePhotoCarousel({
+  photos,
+  studentName,
+}: ProfilePhotoCarouselProps) {
   return (
     <Carousel className="w-full" opts={{ align: "start" }}>
       <CarouselContent>
-        {photos.map((photo) => (
-          <CarouselItem key={photo.src} className="basis-[85%] pl-4 sm:basis-1/2">
+        {photos.map((photo, index) => (
+          <CarouselItem key={photo.id} className="basis-[85%] pl-4 sm:basis-1/2">
             <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
               <Image
-                src={photo.src}
-                alt={photo.alt}
+                src={photo.url}
+                alt={`${studentName} additional photo ${index + 1}`}
                 fill
+                unoptimized
                 sizes="(max-width: 640px) 85vw, 50vw"
                 className="object-cover"
               />

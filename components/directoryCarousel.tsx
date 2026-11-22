@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DirectoryCard } from "@/components/directoryCard";
+import { StudentCard } from "@/components/student-card";
 import {
   Carousel,
   type CarouselApi,
@@ -10,18 +10,18 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-import type { Person } from "@/lib/people";
+import type { DirectoryStudent } from "@/lib/data/students";
 
 type DirectoryCarouselProps = {
-  people: Person[];
+  students: DirectoryStudent[];
 };
 
-export function DirectoryCarousel({ people }: DirectoryCarouselProps) {
+export function DirectoryCarousel({ students }: DirectoryCarouselProps) {
   const [api, setApi] = useState<CarouselApi>();
   const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
-    if (!api || people.length < 2 || isPaused) return;
+    if (!api || students.length < 2 || isPaused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const intervalId = window.setInterval(() => {
@@ -31,7 +31,15 @@ export function DirectoryCarousel({ people }: DirectoryCarouselProps) {
     }, 5000);
 
     return () => window.clearInterval(intervalId);
-  }, [api, people.length, isPaused]);
+  }, [api, students.length, isPaused]);
+
+  if (students.length === 0) {
+    return (
+      <p className="text-center text-muted-foreground">
+        No student profiles are available yet.
+      </p>
+    );
+  }
 
   return (
     <Carousel
@@ -48,9 +56,9 @@ export function DirectoryCarousel({ people }: DirectoryCarouselProps) {
       }}
     >
       <CarouselContent>
-        {people.map((person) => (
-          <CarouselItem key={person.id} className="flex justify-center py-12">
-            <DirectoryCard person={person} />
+        {students.map((student) => (
+          <CarouselItem key={student.id} className="flex justify-center py-12">
+            <StudentCard student={student} />
           </CarouselItem>
         ))}
       </CarouselContent>

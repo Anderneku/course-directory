@@ -8,20 +8,24 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { DirectoryCard } from "@/components/directoryCard";
+import { StudentCard } from "@/components/student-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { Person } from "@/lib/people";
+import type { DirectoryStudent } from "@/lib/data/students";
 
 type QuizGameProps = {
-  people: Person[];
+  students: DirectoryStudent[];
 };
 
 type QuizMode = "scored" | "endless";
 type QuizPhase = "answering" | "correct" | "complete";
 
-export function QuizGame({ people }: QuizGameProps) {
-  const quizPeople = people.slice(0, 10);
+export function QuizGame({ students }: QuizGameProps) {
+  const quizStudents = students
+    .filter((student) =>
+      student.photos.some((photo) => photo.photo_type === "profile"),
+    )
+    .slice(0, 10);
   const [mode, setMode] = useState<QuizMode | null>(null);
   const [personIndex, setPersonIndex] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -29,17 +33,17 @@ export function QuizGame({ people }: QuizGameProps) {
   const [phase, setPhase] = useState<QuizPhase>("answering");
   const [feedback, setFeedback] = useState<"wrong" | "correct" | null>(null);
 
-  const person = quizPeople[personIndex];
+  const student = quizStudents[personIndex];
 
   useEffect(() => {
     if (mode === null || phase !== "correct") return;
 
     const timeoutId = window.setTimeout(() => {
-      if (mode === "scored" && personIndex + 1 === quizPeople.length) {
+      if (mode === "scored" && personIndex + 1 === quizStudents.length) {
         setPhase("complete");
       } else {
         setPersonIndex((index) =>
-          mode === "endless" ? (index + 1) % quizPeople.length : index + 1,
+          mode === "endless" ? (index + 1) % quizStudents.length : index + 1,
         );
         setAnswer("");
         setFeedback(null);
@@ -48,7 +52,7 @@ export function QuizGame({ people }: QuizGameProps) {
     }, 1400);
 
     return () => window.clearTimeout(timeoutId);
-  }, [mode, phase, personIndex, quizPeople.length]);
+  }, [mode, phase, personIndex, quizStudents.length]);
 
   function startQuiz(selectedMode: QuizMode) {
     setMode(selectedMode);
@@ -70,9 +74,9 @@ export function QuizGame({ people }: QuizGameProps) {
 
   function submitAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!person || mode === null || phase !== "answering") return;
+    if (!student || mode === null || phase !== "answering") return;
 
-    const expectedName = person.display_name.trim().toLocaleLowerCase();
+    const expectedName = student.display_name.trim().toLocaleLowerCase();
     if (
       answer.trim().replace(/\s+/g, " ").toLocaleLowerCase() === expectedName
     ) {
@@ -84,10 +88,10 @@ export function QuizGame({ people }: QuizGameProps) {
     }
   }
 
-  if (quizPeople.length === 0) {
+  if (quizStudents.length === 0) {
     return (
       <p className="text-center text-muted-foreground">
-        There are no course mates to quiz yet.
+        There are no student profile photos to quiz yet.
       </p>
     );
   }
@@ -108,7 +112,7 @@ export function QuizGame({ people }: QuizGameProps) {
           <span className="flex flex-col gap-1">
             <span className="text-base font-semibold">Scored quiz</span>
             <span className="text-sm font-normal text-muted-foreground">
-              Ten questions, a final score, and a chance to play again.
+              Up to ten questions, a final score, and a chance to play again.
             </span>
           </span>
         </Button>
@@ -134,7 +138,7 @@ export function QuizGame({ people }: QuizGameProps) {
   }
 
   if (phase === "complete") {
-    const percentage = Math.round((score / quizPeople.length) * 100);
+    const percentage = Math.round((score / quizStudents.length) * 100);
     const message =
       percentage === 100
         ? "You know your course mates inside out!"
@@ -157,7 +161,7 @@ export function QuizGame({ people }: QuizGameProps) {
           </h2>
         </div>
         <div
-          aria-label={`Your score: ${score} out of ${quizPeople.length}`}
+          aria-label={`Your score: ${score} out of ${quizStudents.length}`}
           className="relative flex size-40 items-center justify-center"
           role="img"
         >
@@ -184,7 +188,7 @@ export function QuizGame({ people }: QuizGameProps) {
               stroke="currentColor"
               strokeDasharray={circumference}
               strokeDashoffset={
-                circumference * (1 - score / quizPeople.length)
+                circumference * (1 - score / quizStudents.length)
               }
               strokeLinecap="round"
               strokeWidth="8"
@@ -195,14 +199,14 @@ export function QuizGame({ people }: QuizGameProps) {
               {score}
             </span>
             <span className="text-lg text-muted-foreground">
-              / {quizPeople.length}
+              / {quizStudents.length}
             </span>
           </span>
         </div>
         <div className="flex flex-col gap-1">
           <p className="text-lg font-semibold">{message}</p>
           <p className="text-sm text-muted-foreground">
-            You got {score} out of {quizPeople.length} course mates right.
+            You got {score} out of {quizStudents.length} course mates right.
           </p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
@@ -239,7 +243,7 @@ export function QuizGame({ people }: QuizGameProps) {
           </span>
           {mode === "scored" && (
             <span className="font-mono text-sm text-muted-foreground">
-              {score} / {quizPeople.length}
+              {score} / {quizStudents.length}
             </span>
           )}
         </div>
@@ -269,7 +273,7 @@ export function QuizGame({ people }: QuizGameProps) {
       {mode === "scored" && (
         <div
           aria-label="Quiz progress"
-          aria-valuemax={quizPeople.length}
+          aria-valuemax={quizStudents.length}
           aria-valuemin={0}
           aria-valuenow={
             personIndex + (phase === "correct" ? 1 : 0)
@@ -283,7 +287,7 @@ export function QuizGame({ people }: QuizGameProps) {
               width: `${Math.max(
                 8,
                 ((personIndex + (phase === "correct" ? 1 : 0)) /
-                  quizPeople.length) *
+                  quizStudents.length) *
                   100,
               )}%`,
             }}
@@ -295,10 +299,10 @@ export function QuizGame({ people }: QuizGameProps) {
         <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Who is this course mate?
         </p>
-        <DirectoryCard key={person.id} person={person} />
+        {student && <StudentCard key={student.id} student={student} hideName />}
         {mode === "scored" ? (
           <p className="font-mono text-sm text-muted-foreground">
-            {personIndex + 1} / {quizPeople.length}
+            {personIndex + 1} / {quizStudents.length}
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">

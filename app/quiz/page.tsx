@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import { PageTransition } from "@/app/page-transition";
 import { QuizGame } from "@/components/quizGame";
-import { people } from "@/lib/people";
+import { getStudentDirectory } from "@/lib/data/students";
 
 export default function QuizPage() {
   return (
@@ -15,12 +16,25 @@ export default function QuizPage() {
               How well do you know your course mates?
             </h1>
             <p className="text-muted-foreground">
-              Look at each face and type their first and last name.
+              Identify course mates from their profile photos.
             </p>
           </header>
-          <QuizGame people={people} />
+          <Suspense
+            fallback={
+              <p className="text-center text-muted-foreground">
+                Loading student photos...
+              </p>
+            }
+          >
+            <QuizContent />
+          </Suspense>
         </div>
       </main>
     </PageTransition>
   );
+}
+
+async function QuizContent() {
+  const students = await getStudentDirectory();
+  return <QuizGame students={students} />;
 }
