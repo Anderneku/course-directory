@@ -12,7 +12,7 @@ export function DirectoryCard({ person }: DirectoryCardProps) {
         <div className="float-card w-full max-w-64">
             <Link
                 href={`/profile/${encodeURIComponent(person.id)}`}
-                aria-label={`View ${person.firstName} ${person.lastName}'s profile`}
+                aria-label={`View ${person.display_name}'s profile`}
                 className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
                 <Card className="w-full cursor-pointer overflow-hidden pt-0 shadow-2xl shadow-black transition-all ease-out hover:scale-105 hover:rotate-3 hover:shadow-primary">
@@ -27,7 +27,7 @@ export function DirectoryCard({ person }: DirectoryCardProps) {
                     </div>
                     <CardHeader className="flex w-full justify-center">
                         <CardTitle>
-                            {person.firstName} {person.lastName}
+                            {person.display_name}
                         </CardTitle>
                     </CardHeader>
                 </Card>

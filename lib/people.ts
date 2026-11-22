@@ -1,159 +1,145 @@
 import { images } from "@/lib/images";
+import type { StudentProfile } from "@/lib/studentProfile";
 
-export type Person = {
+export type {
+  MeetingPreference,
+  SocialPersonality,
+  StudentProfile,
+} from "@/lib/studentProfile";
+
+export type Person = StudentProfile & {
   id: string;
   src: string;
   alt: string;
-  firstName: string;
-  lastName: string;
-  nickname: string;
-  details: {
-    label: string;
-    value: string;
-  }[];
   photos: {
     src: string;
     alt: string;
   }[];
 };
 
-const profileDetails: Record<
-  string,
-  Omit<Person, "id" | "src" | "alt">
-> = {
+function createEmptyProfile(
+  studentId: string,
+  displayName: string,
+  isVisible: boolean,
+): StudentProfile {
+  return {
+    student_id: studentId,
+    display_name: displayName,
+    bio: "",
+    personality_traits: "",
+    hobbies: [],
+    free_time_activities: "",
+    sports: [],
+    music_genres: [],
+    music_artists: "",
+    favourite_media: "",
+    conversation_topics: "",
+    interesting_fact: "",
+    wants_to_try: "",
+    social_personality: null,
+    ideal_free_day: "",
+    passion: "",
+    preferred_group_activities: [],
+    preferred_conversation_topics: [],
+    meeting_preference: null,
+    is_visible: isVisible,
+  };
+}
+
+const profileDetails: Record<string, Partial<StudentProfile>> = {
   "1": {
-    firstName: "Alex",
-    lastName: "Morgan",
-    nickname: "Al",
-    details: [
-      { label: "Hobbies", value: "Photography, hiking, and reading" },
-      { label: "Interests", value: "Design, technology, and travel" },
-      { label: "About", value: "Always curious and happy to meet new people." },
-    ],
-    photos: [],
+    display_name: "Alex Morgan",
+    bio: "Always curious and happy to meet new people.",
+    hobbies: ["Photography", "Hiking", "Reading"],
+    free_time_activities: "Exploring new places and taking photos",
+    music_genres: ["Indie", "Afrobeats"],
+    conversation_topics: "Design, technology, and travel",
+    social_personality: "Somewhere in between",
   },
   "2": {
-    firstName: "Jordan",
-    lastName: "Lee",
-    nickname: "J",
-    details: [
-      { label: "Hobbies", value: "Basketball and music" },
-      { label: "Interests", value: "Software and gaming" },
-      { label: "About", value: "Enjoys building things and learning together." },
-    ],
-    photos: [],
+    display_name: "Jordan Lee",
+    bio: "Enjoys building things and learning together.",
+    hobbies: ["Basketball", "Music"],
+    sports: ["Basketball"],
+    music_genres: ["Hip-hop", "R&B"],
+    conversation_topics: "Software and gaming",
   },
   "3": {
-    firstName: "Taylor",
-    lastName: "Kim",
-    nickname: "TK",
-    details: [
-      { label: "Hobbies", value: "Drawing and cooking" },
-      { label: "Interests", value: "Art, science, and culture" },
-      { label: "About", value: "Usually exploring a new creative project." },
-    ],
-    photos: [],
+    display_name: "Taylor Kim",
+    bio: "Usually exploring a new creative project.",
+    hobbies: ["Drawing", "Cooking"],
+    conversation_topics: "Art, science, and culture",
   },
   "4": {
-    firstName: "Casey",
-    lastName: "Rivera",
-    nickname: "Case",
-    details: [
-      { label: "Hobbies", value: "Running and photography" },
-      { label: "Interests", value: "Nature and web development" },
-      { label: "About", value: "Likes a challenge and a good conversation." },
-    ],
-    photos: [],
+    display_name: "Casey Rivera",
+    bio: "Likes a challenge and a good conversation.",
+    hobbies: ["Running", "Photography"],
+    sports: ["Running"],
+    conversation_topics: "Nature and web development",
   },
   "5": {
-    firstName: "Morgan",
-    lastName: "Chen",
-    nickname: "Mo",
-    details: [
-      { label: "Hobbies", value: "Chess and reading" },
-      { label: "Interests", value: "Artificial intelligence and puzzles" },
-      { label: "About", value: "Curious about how things work." },
-    ],
-    photos: [],
+    display_name: "Morgan Chen",
+    bio: "Curious about how things work.",
+    hobbies: ["Chess", "Reading"],
+    conversation_topics: "Artificial intelligence and puzzles",
   },
   "6": {
-    firstName: "Jamie",
-    lastName: "Patel",
-    nickname: "Jay",
-    details: [
-      { label: "Hobbies", value: "Football and films" },
-      { label: "Interests", value: "Technology and entrepreneurship" },
-      { label: "About", value: "Always up for learning something new." },
-    ],
-    photos: [],
+    display_name: "Jamie Patel",
+    bio: "Always up for learning something new.",
+    hobbies: ["Football", "Films"],
+    sports: ["Football"],
+    conversation_topics: "Technology and entrepreneurship",
   },
   "7": {
-    firstName: "Riley",
-    lastName: "Brooks",
-    nickname: "Ry",
-    details: [
-      { label: "Hobbies", value: "Singing and cycling" },
-      { label: "Interests", value: "Music and user experience" },
-      { label: "About", value: "Brings a creative perspective to every team." },
-    ],
-    photos: [],
+    display_name: "Riley Brooks",
+    bio: "Brings a creative perspective to every team.",
+    hobbies: ["Singing", "Cycling"],
+    music_genres: ["Pop", "Soul"],
+    conversation_topics: "Music and user experience",
   },
   "8": {
-    firstName: "Avery",
-    lastName: "Wright",
-    nickname: "Ave",
-    details: [
-      { label: "Hobbies", value: "Swimming and baking" },
-      { label: "Interests", value: "Health, science, and design" },
-      { label: "About", value: "Enjoys making ideas feel approachable." },
-    ],
-    photos: [],
+    display_name: "Avery Wright",
+    bio: "Enjoys making ideas feel approachable.",
+    hobbies: ["Swimming", "Baking"],
+    sports: ["Swimming"],
+    conversation_topics: "Health, science, and design",
   },
   "9": {
-    firstName: "Quinn",
-    lastName: "Davis",
-    nickname: "Q",
-    details: [
-      { label: "Hobbies", value: "Gaming and sketching" },
-      { label: "Interests", value: "Computers and digital art" },
-      { label: "About", value: "A problem solver with a playful side." },
-    ],
-    photos: [],
+    display_name: "Quinn Davis",
+    bio: "A problem solver with a playful side.",
+    hobbies: ["Gaming", "Sketching"],
+    conversation_topics: "Computers and digital art",
   },
   "10": {
-    firstName: "Skylar",
-    lastName: "Evans",
-    nickname: "Sky",
-    details: [
-      { label: "Hobbies", value: "Dance and volunteering" },
-      { label: "Interests", value: "Community and technology" },
-      { label: "About", value: "Believes the best work happens together." },
-    ],
-    photos: [],
+    display_name: "Skylar Evans",
+    bio: "Believes the best work happens together.",
+    hobbies: ["Dance", "Volunteering"],
+    conversation_topics: "Community and technology",
   },
   me: {
-    firstName: "Your",
-    lastName: "Name",
-    nickname: "",
-    details: [
-      { label: "Hobbies", value: "" },
-      { label: "Interests", value: "" },
-      { label: "About", value: "" },
-    ],
-    photos: [],
+    display_name: "Your Name",
+    is_visible: false,
   },
 };
 
-export const people: Person[] = images.map((image, index) => ({
-  ...image,
-  ...(profileDetails[image.id] ?? {
-    firstName: "Course mate",
-    lastName: `${index + 1}`,
-    nickname: "",
-    details: [],
+export const people: Person[] = images.map((image, index) => {
+  const defaultProfile = createEmptyProfile(
+    image.id,
+    `Course mate ${index + 1}`,
+    true,
+  );
+  const profile = {
+    ...defaultProfile,
+    ...profileDetails[image.id],
+  };
+
+  return {
+    ...profile,
+    ...image,
+    id: image.id,
     photos: [],
-  }),
-}));
+  };
+});
 
 export function getPersonById(id: string) {
   return people.find((person) => person.id === id);

@@ -72,9 +72,7 @@ export function QuizGame({ people }: QuizGameProps) {
     event.preventDefault();
     if (!person || mode === null || phase !== "answering") return;
 
-    const expectedName = `${person.firstName} ${person.lastName}`
-      .trim()
-      .toLocaleLowerCase();
+    const expectedName = person.display_name.trim().toLocaleLowerCase();
     if (
       answer.trim().replace(/\s+/g, " ").toLocaleLowerCase() === expectedName
     ) {
@@ -311,7 +309,7 @@ export function QuizGame({ people }: QuizGameProps) {
 
       <form className="flex flex-col gap-3" onSubmit={submitAnswer}>
         <label className="text-sm font-medium" htmlFor="course-mate-answer">
-          Enter their first and last name
+          Enter their display name
         </label>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Input
@@ -320,7 +318,7 @@ export function QuizGame({ people }: QuizGameProps) {
             className="text-center sm:flex-1"
             disabled={phase === "correct"}
             id="course-mate-answer"
-            placeholder="First and last name"
+            placeholder="Display name"
             value={answer}
             onChange={(event) => {
               setAnswer(event.target.value);

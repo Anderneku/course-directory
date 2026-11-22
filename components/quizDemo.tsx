@@ -19,7 +19,7 @@ export function QuizDemo({ people }: QuizDemoProps) {
     "typing",
   );
   const person = quizPeople[personIndex % (quizPeople.length || 1)];
-  const name = person ? `${person.firstName} ${person.lastName}` : "";
+  const name = person?.display_name ?? "";
 
   useEffect(() => {
     if (quizPeople.length === 0) return;
