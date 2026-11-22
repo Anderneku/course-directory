@@ -10,11 +10,90 @@ import {
 } from "lucide-react";
 import { StudentCard } from "@/components/student-card";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useStudentDirectory } from "@/components/telegram/use-student-directory";
 
 type QuizMode = "scored" | "endless";
-type QuizPhase = "answering" | "correct" | "complete";
+type QuizPhase = "answering" | "correct" | "incorrect" | "complete";
+
+function getNameParts(name: string) {
+  return (
+    name
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  );
+}
+
+function getNameEditDistance(left: string, right: string) {
+  const distances = Array.from({ length: left.length + 1 }, () =>
+    Array<number>(right.length + 1).fill(0),
+  );
+
+  for (let index = 0; index <= left.length; index += 1) {
+    distances[index][0] = index;
+  }
+  for (let index = 0; index <= right.length; index += 1) {
+    distances[0][index] = index;
+  }
+
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      const substitutionCost =
+        left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1;
+
+      distances[leftIndex][rightIndex] = Math.min(
+        distances[leftIndex - 1][rightIndex] + 1,
+        distances[leftIndex][rightIndex - 1] + 1,
+        distances[leftIndex - 1][rightIndex - 1] + substitutionCost,
+      );
+
+      if (
+        leftIndex > 1 &&
+        rightIndex > 1 &&
+        left[leftIndex - 1] === right[rightIndex - 2] &&
+        left[leftIndex - 2] === right[rightIndex - 1]
+      ) {
+        distances[leftIndex][rightIndex] = Math.min(
+          distances[leftIndex][rightIndex],
+          distances[leftIndex - 2][rightIndex - 2] + 1,
+        );
+      }
+    }
+  }
+
+  return distances[left.length][right.length];
+}
+
+function isCorrectNameGuess(
+  answer: string,
+  student: { display_name: string; full_name: string },
+) {
+  const answerParts = getNameParts(answer);
+  const expectedParts = [
+    ...new Set([
+      ...getNameParts(student.display_name),
+      ...getNameParts(student.full_name),
+    ]),
+  ];
+
+  return answerParts.some((answerPart) =>
+    expectedParts.some((expectedPart) => {
+      const maxTypos =
+        expectedPart.length <= 3
+          ? 0
+          : expectedPart.length <= 5
+            ? 1
+            : expectedPart.length <= 8
+              ? 2
+              : 3;
+
+      return getNameEditDistance(answerPart, expectedPart) <= maxTypos;
+    }),
+  );
+}
 
 export function QuizGame() {
   const directory = useStudentDirectory();
@@ -27,36 +106,35 @@ export function QuizGame() {
   const [mode, setMode] = useState<QuizMode | null>(null);
   const [personIndex, setPersonIndex] = useState(0);
   const [answer, setAnswer] = useState("");
-  const [score, setScore] = useState(0);
+  const [guesses, setGuesses] = useState<string[]>([]);
   const [phase, setPhase] = useState<QuizPhase>("answering");
   const [feedback, setFeedback] = useState<"wrong" | "correct" | null>(null);
 
   const student = quizStudents[personIndex];
 
   useEffect(() => {
-    if (mode === null || phase !== "correct") return;
+    if (
+      mode !== "endless" ||
+      (phase !== "correct" && phase !== "incorrect")
+    ) {
+      return;
+    }
 
     const timeoutId = window.setTimeout(() => {
-      if (mode === "scored" && personIndex + 1 === quizStudents.length) {
-        setPhase("complete");
-      } else {
-        setPersonIndex((index) =>
-          mode === "endless" ? (index + 1) % quizStudents.length : index + 1,
-        );
-        setAnswer("");
-        setFeedback(null);
-        setPhase("answering");
-      }
+      setPersonIndex((index) => (index + 1) % quizStudents.length);
+      setAnswer("");
+      setFeedback(null);
+      setPhase("answering");
     }, 1400);
 
     return () => window.clearTimeout(timeoutId);
-  }, [mode, phase, personIndex, quizStudents.length]);
+  }, [mode, phase, quizStudents.length]);
 
   function startQuiz(selectedMode: QuizMode) {
     setMode(selectedMode);
     setPersonIndex(0);
     setAnswer("");
-    setScore(0);
+    setGuesses([]);
     setFeedback(null);
     setPhase("answering");
   }
@@ -65,7 +143,7 @@ export function QuizGame() {
     setMode(null);
     setPersonIndex(0);
     setAnswer("");
-    setScore(0);
+    setGuesses([]);
     setFeedback(null);
     setPhase("answering");
   }
@@ -74,16 +152,27 @@ export function QuizGame() {
     event.preventDefault();
     if (!student || mode === null || phase !== "answering") return;
 
-    const expectedName = student.display_name.trim().toLocaleLowerCase();
-    if (
-      answer.trim().replace(/\s+/g, " ").toLocaleLowerCase() === expectedName
-    ) {
-      if (mode === "scored") setScore((currentScore) => currentScore + 1);
-      setFeedback("correct");
-      setPhase("correct");
-    } else {
-      setFeedback("wrong");
+    const submittedAnswer = answer.trim();
+
+    if (mode === "scored") {
+      setGuesses((currentGuesses) => {
+        const nextGuesses = [...currentGuesses];
+        nextGuesses[personIndex] = submittedAnswer;
+        return nextGuesses;
+      });
+
+      if (personIndex + 1 === quizStudents.length) {
+        setPhase("complete");
+      } else {
+        setPersonIndex((index) => index + 1);
+        setAnswer("");
+      }
+      return;
     }
+
+    const isCorrect = isCorrectNameGuess(submittedAnswer, student);
+    setFeedback(isCorrect ? "correct" : "wrong");
+    setPhase(isCorrect ? "correct" : "incorrect");
   }
 
   if (directory.status === "loading") {
@@ -129,7 +218,8 @@ export function QuizGame() {
           <span className="flex flex-col gap-1">
             <span className="text-base font-semibold">Scored quiz</span>
             <span className="text-sm font-normal text-muted-foreground">
-              Up to ten questions, a final score, and a chance to play again.
+              Up to ten questions, then your score and corrections for missed
+              names.
             </span>
           </span>
         </Button>
@@ -155,6 +245,13 @@ export function QuizGame() {
   }
 
   if (phase === "complete") {
+    const results = quizStudents.map((quizStudent, index) => ({
+      student: quizStudent,
+      guess: guesses[index] ?? "",
+      isCorrect: isCorrectNameGuess(guesses[index] ?? "", quizStudent),
+    }));
+    const score = results.filter((result) => result.isCorrect).length;
+    const missedStudents = results.filter((result) => !result.isCorrect);
     const percentage = Math.round((score / quizStudents.length) * 100);
     const message =
       percentage === 100
@@ -226,6 +323,40 @@ export function QuizGame() {
             You got {score} out of {quizStudents.length} course mates right.
           </p>
         </div>
+        {missedStudents.length > 0 ? (
+          <Card className="w-full gap-4 p-4 text-left shadow-lg">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-semibold">Names to remember</h3>
+              <p className="text-sm text-muted-foreground">
+                Review the course mates you missed.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3">
+              {missedStudents.map(({ student: missedStudent, guess }) => (
+                <div
+                  className="rounded-xl border border-border bg-background p-4"
+                  key={missedStudent.id}
+                >
+                  <p className="font-semibold">{missedStudent.full_name}</p>
+                  {missedStudent.display_name.toLowerCase() !==
+                    missedStudent.full_name.toLowerCase() && (
+                    <p className="text-sm text-muted-foreground">
+                      Display name: {missedStudent.display_name}
+                    </p>
+                  )}
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Your guess:{" "}
+                    <span className="text-foreground">{guess}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm text-primary">
+            Perfect round — no names to review!
+          </p>
+        )}
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
           <Button onClick={() => startQuiz("scored")} type="button">
             <RotateCcw aria-hidden="true" />
@@ -258,11 +389,6 @@ export function QuizGame() {
           <span className="text-sm font-medium">
             {mode === "scored" ? "Scored quiz" : "Endless mode"}
           </span>
-          {mode === "scored" && (
-            <span className="font-mono text-sm text-muted-foreground">
-              {score} / {quizStudents.length}
-            </span>
-          )}
         </div>
         <div className="flex items-center gap-2">
           {mode === "endless" && (
@@ -292,9 +418,7 @@ export function QuizGame() {
           aria-label="Quiz progress"
           aria-valuemax={quizStudents.length}
           aria-valuemin={0}
-          aria-valuenow={
-            personIndex + (phase === "correct" ? 1 : 0)
-          }
+          aria-valuenow={personIndex}
           className="h-2 overflow-hidden rounded-full bg-muted"
           role="progressbar"
         >
@@ -303,9 +427,7 @@ export function QuizGame() {
             style={{
               width: `${Math.max(
                 8,
-                ((personIndex + (phase === "correct" ? 1 : 0)) /
-                  quizStudents.length) *
-                  100,
+                (personIndex / quizStudents.length) * 100,
               )}%`,
             }}
           />
@@ -330,16 +452,19 @@ export function QuizGame() {
 
       <form className="flex flex-col gap-3" onSubmit={submitAnswer}>
         <label className="text-sm font-medium" htmlFor="course-mate-answer">
-          Enter their display name
+          Enter your guess
         </label>
+        <p className="text-sm text-muted-foreground">
+          A first, last, or display name counts. Close spellings are accepted.
+        </p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Input
             autoComplete="off"
             autoFocus
             className="text-center sm:flex-1"
-            disabled={phase === "correct"}
+            disabled={phase !== "answering"}
             id="course-mate-answer"
-            placeholder="Display name"
+            placeholder="First name, last name, or display name"
             value={answer}
             onChange={(event) => {
               setAnswer(event.target.value);
@@ -347,34 +472,25 @@ export function QuizGame() {
             }}
           />
           <Button
-            className={
-              phase === "correct" ? "bg-green-600 hover:bg-green-600" : ""
-            }
-            disabled={!answer.trim() || phase === "correct"}
+            disabled={!answer.trim() || phase !== "answering"}
             type="submit"
           >
-            {phase === "correct" ? (
-              <>
-                <Check aria-hidden="true" />
-                Correct!
-              </>
-            ) : (
-              "Submit answer"
-            )}
+            Submit guess
           </Button>
         </div>
         <p aria-live="polite" className="min-h-6 text-sm">
-          {feedback === "correct" ? (
+          {mode === "endless" && feedback === "correct" ? (
             <span className="flex items-center justify-center gap-2 text-green-400">
               <Check aria-hidden="true" className="size-4" />
-              {mode === "scored"
-                ? "That’s right! Moving to the next course mate..."
-                : "That’s right! Here comes the next course mate..."}
+              That’s right! Here comes the next course mate...
             </span>
-          ) : feedback === "wrong" ? (
-            <span className="flex items-center justify-center gap-2 text-destructive">
+          ) : mode === "endless" && feedback === "wrong" ? (
+            <span className="flex flex-wrap items-center justify-center gap-2 text-destructive">
               <X aria-hidden="true" className="size-4" />
-              Not quite. Try again!
+              <span>
+                Not quite. The correct name is{" "}
+                <strong className="text-foreground">{student?.full_name}</strong>.
+              </span>
             </span>
           ) : null}
         </p>
