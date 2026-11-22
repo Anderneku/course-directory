@@ -15,7 +15,7 @@ export function AccessShell({ badge, children }: AccessShellProps) {
             <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/20 text-primary">
               <UsersRound aria-hidden="true" className="size-6" />
             </div>
-            <span className="text-lg font-semibold">CS 200 Directory</span>
+            <span className="text-lg font-semibold">CS Course Directory</span>
           </div>
           <span className="rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary">
             {badge}

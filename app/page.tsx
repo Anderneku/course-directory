@@ -18,10 +18,10 @@ function HomePageContent() {
           200LVL
         </h1>
         <div className="flex flex-col">
-          <h1 className="text-2xl">COMPUTER SCIENCE</h1>
-          <h1 className="text-1xl w-fit border-b-4 border-dotted text-muted-foreground">
-            COURSE DIRECTORY
-          </h1>
+          <h1 className="text-2xl">CS</h1>
+          <p className="w-fit border-b-4 border-dotted text-muted-foreground">
+            Course Directory
+          </p>
         </div>
       </header>
 
