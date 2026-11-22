@@ -11,16 +11,14 @@ import {
 import { StudentCard } from "@/components/student-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DirectoryStudent } from "@/lib/data/students";
-
-type QuizGameProps = {
-  students: DirectoryStudent[];
-};
+import { useStudentDirectory } from "@/components/telegram/use-student-directory";
 
 type QuizMode = "scored" | "endless";
 type QuizPhase = "answering" | "correct" | "complete";
 
-export function QuizGame({ students }: QuizGameProps) {
+export function QuizGame() {
+  const directory = useStudentDirectory();
+  const students = directory.students;
   const quizStudents = students
     .filter((student) =>
       student.photos.some((photo) => photo.photo_type === "profile"),
@@ -86,6 +84,25 @@ export function QuizGame({ students }: QuizGameProps) {
     } else {
       setFeedback("wrong");
     }
+  }
+
+  if (directory.status === "loading") {
+    return (
+      <p className="text-center text-muted-foreground">
+        Loading student profile photos...
+      </p>
+    );
+  }
+
+  if (directory.status === "error") {
+    return (
+      <div className="flex flex-col items-center gap-3 text-center">
+        <p className="text-sm text-destructive">{directory.message}</p>
+        <Button onClick={directory.retry} type="button" variant="outline">
+          Try again
+        </Button>
+      </div>
+    );
   }
 
   if (quizStudents.length === 0) {

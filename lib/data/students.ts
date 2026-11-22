@@ -1,3 +1,5 @@
+import "server-only";
+
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { StudentProfile } from "@/lib/studentProfile";
 

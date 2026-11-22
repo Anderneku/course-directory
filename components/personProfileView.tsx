@@ -1,12 +1,17 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ProfilePhotoCarousel } from "@/components/profilePhotoCarousel";
 import type { DirectoryStudent } from "@/lib/data/students";
+import { useTelegramInitData } from "@/components/telegram/telegram-auth-context";
+import { Button } from "@/components/ui/button";
 
 type PersonProfileViewProps = {
-  student: DirectoryStudent;
+  studentId: string;
 };
 
 function formatProfileValue(value: string | string[] | null) {
@@ -22,7 +27,95 @@ function getInitials(name: string) {
     .join("");
 }
 
-export function PersonProfileView({ student }: PersonProfileViewProps) {
+export function PersonProfileView({ studentId }: PersonProfileViewProps) {
+  const initData = useTelegramInitData();
+  const [student, setStudent] = useState<DirectoryStudent | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    let isCancelled = false;
+    const controller = new AbortController();
+
+    async function loadStudent() {
+      try {
+        if (!initData) {
+          throw new Error("Telegram authentication data is unavailable.");
+        }
+
+        const response = await fetch(
+          `/api/students/${encodeURIComponent(studentId)}`,
+          {
+            headers: { "x-telegram-init-data": initData },
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+        const result: unknown = await response.json();
+
+        if (
+          !response.ok ||
+          !result ||
+          typeof result !== "object" ||
+          !("student" in result) ||
+          !result.student
+        ) {
+          throw new Error(
+            response.status === 401 || response.status === 403
+              ? "Your Telegram session is no longer authorized. Reopen the Mini App and try again."
+              : "Unable to load this student profile.",
+          );
+        }
+
+        if (!isCancelled) {
+          setStudent(result.student as DirectoryStudent);
+          setErrorMessage("");
+        }
+      } catch (error) {
+        if (isCancelled || controller.signal.aborted) return;
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Unable to load this student profile.",
+        );
+      }
+    }
+
+    void loadStudent();
+
+    return () => {
+      isCancelled = true;
+      controller.abort();
+    };
+  }, [initData, retryCount, studentId]);
+
+  if (!student) {
+    return (
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <p
+          className={
+            errorMessage ? "text-sm text-destructive" : "text-sm text-muted-foreground"
+          }
+          role={errorMessage ? "alert" : undefined}
+        >
+          {errorMessage || "Loading student profile..."}
+        </p>
+        {errorMessage && (
+          <Button
+            onClick={() => {
+              setErrorMessage("");
+              setRetryCount((count) => count + 1);
+            }}
+            type="button"
+            variant="outline"
+          >
+            Try again
+          </Button>
+        )}
+      </main>
+    );
+  }
+
   const profilePhoto = student.photos.find(
     (photo) => photo.photo_type === "profile",
   );

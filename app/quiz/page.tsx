@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { PageTransition } from "@/app/page-transition";
 import { QuizGame } from "@/components/quizGame";
-import { getStudentDirectory } from "@/lib/data/students";
 
 export default function QuizPage() {
   return (
@@ -26,15 +25,10 @@ export default function QuizPage() {
               </p>
             }
           >
-            <QuizContent />
+            <QuizGame />
           </Suspense>
         </div>
       </main>
     </PageTransition>
   );
-}
-
-async function QuizContent() {
-  const students = await getStudentDirectory();
-  return <QuizGame students={students} />;
 }

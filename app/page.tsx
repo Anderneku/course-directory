@@ -1,7 +1,5 @@
-import { Suspense } from "react";
 import { PageTransition } from "@/app/page-transition";
 import { DirectoryCarousel } from "@/components/directoryCarousel";
-import { getStudentDirectory } from "@/lib/data/students";
 import Link from "next/link";
 
 export default function Home() {
@@ -41,15 +39,7 @@ function HomePageContent() {
             </span>
           </div>
         </Link>
-        <Suspense
-          fallback={
-            <p className="p-8 text-center text-muted-foreground">
-              Loading student profiles...
-            </p>
-          }
-        >
-          <HomeDirectoryPreview />
-        </Suspense>
+        <DirectoryCarousel />
       </section>
 
       <section className="flex w-full flex-col items-center gap-4 p-4">
@@ -69,9 +59,4 @@ function HomePageContent() {
       </section>
     </div>
   );
-}
-
-async function HomeDirectoryPreview() {
-  const students = await getStudentDirectory();
-  return <DirectoryCarousel students={students} />;
 }

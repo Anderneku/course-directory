@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import { Navbar } from "@/components/navbar";
+import { TelegramAccessGate } from "@/components/telegram/telegram-access-gate";
+import Script from "next/script";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -26,19 +27,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", inter.variable)}
     >
       <body className="flex h-dvh flex-col overflow-hidden">
-        {children}
+        <Script
+          src="https://telegram.org/js/telegram-web-app.js"
+          strategy="beforeInteractive"
+        />
         <Suspense
           fallback={
-            <nav
-              aria-hidden="true"
-              className="h-16 shrink-0 border-t bg-background/95 pb-[env(safe-area-inset-bottom)]"
-            />
+            <main className="flex min-h-0 flex-1 items-center justify-center bg-background text-sm text-muted-foreground">
+              Verifying your Telegram account...
+            </main>
           }
         >
-          <Navbar />
+          <TelegramAccessGate>{children}</TelegramAccessGate>
         </Suspense>
       </body>
     </html>

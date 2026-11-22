@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { StudentCard } from "@/components/student-card";
+import { Button } from "@/components/ui/button";
 import {
   Carousel,
   type CarouselApi,
@@ -10,13 +11,11 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-import type { DirectoryStudent } from "@/lib/data/students";
+import { useStudentDirectory } from "@/components/telegram/use-student-directory";
 
-type DirectoryCarouselProps = {
-  students: DirectoryStudent[];
-};
-
-export function DirectoryCarousel({ students }: DirectoryCarouselProps) {
+export function DirectoryCarousel() {
+  const directory = useStudentDirectory();
+  const students = directory.students;
   const [api, setApi] = useState<CarouselApi>();
   const [isPaused, setIsPaused] = useState(false);
 
@@ -32,6 +31,25 @@ export function DirectoryCarousel({ students }: DirectoryCarouselProps) {
 
     return () => window.clearInterval(intervalId);
   }, [api, students.length, isPaused]);
+
+  if (directory.status === "loading") {
+    return (
+      <p className="p-8 text-center text-muted-foreground">
+        Loading student profiles...
+      </p>
+    );
+  }
+
+  if (directory.status === "error") {
+    return (
+      <div className="flex flex-col items-center gap-3 text-center">
+        <p className="text-sm text-destructive">{directory.message}</p>
+        <Button onClick={directory.retry} type="button" variant="outline">
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   if (students.length === 0) {
     return (
