@@ -605,7 +605,14 @@ export function ProfileEditor() {
         </Card>
 
         <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span
+              role="status"
+              className={`text-xs font-medium ${dirty ? "text-primary" : "text-muted-foreground"}`}
+            >
+              {dirty ? "Unsaved profile changes" : "All changes saved"}
+            </span>
+            <div className="flex items-center gap-2">
             <Button type="button" variant="outline" disabled={!dirty || saving} onClick={() => {
               if (savedProfile) setProfile({ ...savedProfile });
               setMessage("");
@@ -615,8 +622,9 @@ export function ProfileEditor() {
             </Button>
             <Button type="submit" disabled={!dirty || saving}>
               {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
-              {saving ? "Saving..." : "Save changes"}
+              {saving ? "Saving..." : dirty ? "Save changes" : "Saved"}
             </Button>
+            </div>
           </div>
         </div>
       </form>
