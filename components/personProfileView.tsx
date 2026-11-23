@@ -168,10 +168,9 @@ export function PersonProfileView({ studentId }: PersonProfileViewProps) {
                   alt={student.display_name}
                   fill
                   priority
-                  unoptimized
                   sizes="(max-width: 768px) 100vw, 40vw"
                   className="object-cover object-[center_30%]"
-                />
+              />
               ) : (
                 <div className="flex size-full min-h-72 items-center justify-center bg-primary/10 text-7xl font-semibold text-primary">
                   {getInitials(student.display_name)}
