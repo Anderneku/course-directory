@@ -65,32 +65,48 @@ const studentSelection = `
   )
 `;
 
+
 async function mapStudentProfile(
   profile: StudentProfileRow,
+  includeAdditionalPhotos = true,
 ): Promise<DirectoryStudent> {
   const student = Array.isArray(profile.students)
     ? profile.students[0]
     : profile.students;
 
   if (!student) {
-    throw new Error(`Student record missing for profile ${profile.student_id}.`);
+    throw new Error(
+      `Student record missing for profile ${profile.student_id}.`,
+    );
   }
 
+  // The directory only needs profile pictures.
+  // Individual profile pages can request all photos.
+  const selectedPhotos = (student.student_photos ?? []).filter(
+    (photo) =>
+      photo.photo_type === "profile" ||
+      (includeAdditionalPhotos && photo.photo_type === "additional"),
+  );
+
   const photos = await Promise.all(
-    (student.student_photos ?? []).map(async (photo) => {
+    selectedPhotos.map(async (photo) => {
       const { data, error } = await supabaseAdmin.storage
         .from("student-photos")
         .createSignedUrl(photo.storage_path, 60 * 60);
 
-      if (error) {
+      if (error || !data) {
         console.error(`Failed to sign student photo ${photo.id}:`, {
-          message: error.message,
-          name: error.name,
+          message: error?.message,
+          name: error?.name,
         });
+
         throw new Error("Unable to load a student profile photo.");
       }
 
-      return { ...photo, url: data.signedUrl };
+      return {
+        ...photo,
+        url: data.signedUrl,
+      };
     }),
   );
 
@@ -127,6 +143,7 @@ async function mapStudentProfile(
   };
 }
 
+
 export async function getStudentDirectory(): Promise<DirectoryStudent[]> {
   const { data, error } = await supabaseAdmin
     .from("student_profiles")
@@ -145,7 +162,9 @@ export async function getStudentDirectory(): Promise<DirectoryStudent[]> {
   }
 
   return Promise.all(
-    (data as unknown as StudentProfileRow[]).map(mapStudentProfile),
+    (data as unknown as StudentProfileRow[]).map((profile) =>
+      mapStudentProfile(profile, false),
+    ),
   );
 }
 

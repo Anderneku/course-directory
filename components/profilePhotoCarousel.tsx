@@ -25,14 +25,17 @@ export function ProfilePhotoCarousel({
         {photos.map((photo, index) => (
           <CarouselItem key={photo.id} className="basis-[85%] pl-4 sm:basis-1/2">
             <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
+            
               <Image
                 src={photo.url}
                 alt={`${studentName} additional photo ${index + 1}`}
                 fill
-                unoptimized
                 sizes="(max-width: 640px) 85vw, 50vw"
+                quality={75}
+                loading={index === 0 ? "eager" : "lazy"}
                 className="object-cover"
               />
+
             </div>
           </CarouselItem>
         ))}
