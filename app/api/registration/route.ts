@@ -75,11 +75,38 @@ export async function POST(request: NextRequest) {
             }
         );
 
+        // if (registrationError) {
+        //     console.error("Registration RPC error:", registrationError);
+        //     return NextResponse.json(
+        //         { success: false, message: "Registration failed." },
+        //         { status: 500 }
+        //     );
+        // }
         if (registrationError) {
-            console.error("Registration RPC error:", registrationError);
+            console.error("Registration RPC error:", {
+                code: registrationError.code,
+                message: registrationError.message,
+                details: registrationError.details,
+                hint: registrationError.hint,
+            });
+
             return NextResponse.json(
-                { success: false, message: "Registration failed." },
-                { status: 500 }
+                {
+                    success: false,
+                    message: "Registration failed.",
+                    debug: {
+                        code: registrationError.code,
+                        message: registrationError.message,
+                        details: registrationError.details,
+                        hint: registrationError.hint,
+                    },
+                },
+                {
+                    status: 500,
+                    headers: {
+                        "Cache-Control": "no-store",
+                    },
+                }
             );
         }
 
