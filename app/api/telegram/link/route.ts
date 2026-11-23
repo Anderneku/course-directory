@@ -83,25 +83,10 @@ export async function POST(request: NextRequest) {
             {
                 p_code_hash: codeHash,
                 p_telegram_user_id: telegramUser.id,
-                p_telegram_username: telegramUser.username ?? null,
             }
         );
 
-        if (error) {
-            console.error("Claim redemption RPC error:", error);
-
-            return Response.json(
-                {
-                    success: false,
-                    message: "Unable to verify your linking code. Please try again.",
-                },
-                { status: 500 }
-            );
-        }
-
-        if (!data?.success) {
-            console.error("Claim redemption returned an unsuccessful result.");
-
+        if (error || !data?.success) {
             return Response.json(
                 {
                     success: false,
@@ -109,7 +94,7 @@ export async function POST(request: NextRequest) {
                 },
                 { status: 400 }
             );
-          }
+        }
 
         // 6. Linking succeeded.
         return Response.json({
