@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
 
     const { submissionId, profilePhoto, additionalPhotos } = parsed.data;
 
-    // 3. Find the student associated with this processed registration.
+    // 3. Resolve the student from a processed registration.
     const { data: registration, error: registrationError } =
         await supabaseAdmin
             .from("registration_submissions")
@@ -100,7 +100,10 @@ export async function POST(request: NextRequest) {
             .maybeSingle();
 
     if (registrationError) {
-        console.error("Registration lookup failed:", registrationError.message);
+        console.error(
+            "Registration lookup failed:",
+            registrationError.message
+        );
 
         return NextResponse.json(
             { success: false, message: "Unable to verify registration." },
@@ -121,15 +124,18 @@ export async function POST(request: NextRequest) {
 
     const studentId = registration.student_id;
 
-    // 4. Check the student's existing photo records.
+    // 4. Check whether this student's photos were already finalized.
     const { data: existingPhotos, error: photosError } =
         await supabaseAdmin
             .from("student_photos")
-            .select("photo_type")
+            .select("photo_type, sort_order")
             .eq("student_id", studentId);
 
     if (photosError) {
-        console.error("Existing photo lookup failed:", photosError.message);
+        console.error(
+            "Existing photo lookup failed:",
+            photosError.message
+        );
 
         return NextResponse.json(
             { success: false, message: "Unable to check existing photos." },
@@ -137,35 +143,65 @@ export async function POST(request: NextRequest) {
         );
     }
 
-    const existingProfilePhoto =
-        existingPhotos?.some((photo) => photo.photo_type === "profile") ?? false;
+    const currentPhotos = existingPhotos ?? [];
 
-    const existingAdditionalCount =
-        existingPhotos?.filter((photo) => photo.photo_type === "additional").length ?? 0;
+    if (currentPhotos.length > 0) {
+        const profilePhotos = currentPhotos.filter(
+            (photo) => photo.photo_type === "profile"
+        );
 
-    if (existingProfilePhoto) {
+        const additionalPhotoRows = currentPhotos
+            .filter((photo) => photo.photo_type === "additional")
+            .sort((a, b) => a.sort_order - b.sort_order);
+
+        const expectedAdditionalCount = additionalPhotos.length;
+
+        const profileIsCorrect =
+            profilePhotos.length === 1 &&
+            profilePhotos[0].sort_order === 0;
+
+        const additionalPhotosAreCorrect =
+            additionalPhotoRows.length === expectedAdditionalCount &&
+            additionalPhotoRows.every(
+                (photo, index) => photo.sort_order === index + 1
+            );
+
+        if (profileIsCorrect && additionalPhotosAreCorrect) {
+            // All expected records already exist. Do not upload again.
+            return NextResponse.json(
+                {
+                    success: true,
+                    alreadyFinalized: true,
+                    studentId,
+                    uploads: [],
+                },
+                {
+                    status: 200,
+                    headers: {
+                        "Cache-Control": "no-store",
+                    },
+                }
+            );
+        }
+
+        // Some records exist, but the expected set is incomplete or inconsistent.
         return NextResponse.json(
             {
                 success: false,
-                message: "A profile photo is already registered for this student.",
+                message:
+                    "Existing photo records do not match this submission. Manual review is required.",
             },
             { status: 409 }
         );
     }
 
-    if (existingAdditionalCount + additionalPhotos.length > MAX_ADDITIONAL_PHOTOS) {
-        return NextResponse.json(
-            {
-                success: false,
-                message: `A student can have at most ${MAX_ADDITIONAL_PHOTOS} additional photos.`,
-            },
-            { status: 400 }
-        );
-    }
-
     // 5. Generate server-controlled paths and signed upload URLs.
     const requestedPhotos = [
-        { photoType: "profile" as const, photo: profilePhoto, sortOrder: 0 },
+        {
+            photoType: "profile" as const,
+            photo: profilePhoto,
+            sortOrder: 0,
+        },
         ...additionalPhotos.map((photo, index) => ({
             photoType: "additional" as const,
             photo,
@@ -178,7 +214,6 @@ export async function POST(request: NextRequest) {
     for (const item of requestedPhotos) {
         const extension = extensionForMimeType(item.photo.mimeType);
         const filename = `${randomUUID()}.${extension}`;
-
         const path = `${studentId}/${item.photoType}/${filename}`;
 
         const { data, error } = await supabaseAdmin.storage
@@ -186,7 +221,10 @@ export async function POST(request: NextRequest) {
             .createSignedUploadUrl(path);
 
         if (error || !data) {
-            console.error("Signed upload URL creation failed:", error?.message);
+            console.error(
+                "Signed upload URL creation failed:",
+                error?.message
+            );
 
             return NextResponse.json(
                 { success: false, message: "Unable to prepare photo uploads." },
@@ -207,6 +245,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
         {
             success: true,
+            alreadyFinalized: false,
             studentId,
             uploads,
         },
