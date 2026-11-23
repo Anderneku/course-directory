@@ -98,28 +98,40 @@ function expectedExtension(mimeType: SupportedMimeType): string {
     }
 }
 
+
 function isValidStoragePath(
     path: string,
     studentId: string,
     photoType: "profile" | "additional",
     mimeType: SupportedMimeType
 ): boolean {
+    const parts = path.split("/");
+
+    if (parts.length !== 3) {
+        return false;
+    }
+
+    const [pathStudentId, pathPhotoType, filename] = parts;
+
+    if (pathStudentId !== studentId) {
+        return false;
+    }
+
+    if (pathPhotoType !== photoType) {
+        return false;
+    }
+
     const extension = expectedExtension(mimeType);
 
-    const escapedStudentId = studentId.replace(
-        /[.*+?^${}()|[\]\\]/g,
-        "\\$&"
-    );
+    const filenamePattern =
+        new RegExp(
+            `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.${extension}$`,
+            "i"
+        );
 
-    const pattern = new RegExp(
-        `^${escapedStudentId}/${photoType}/` +
-        `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-` +
-        `[0-9a-f]{4}-[0-9a-f]{12}\\.${extension}$`,
-        "i"
-    );
-
-    return pattern.test(path);
+    return filenamePattern.test(filename);
 }
+
 
 export async function POST(request: Request) {
     try {
