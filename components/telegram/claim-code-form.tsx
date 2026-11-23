@@ -71,7 +71,7 @@ export function ClaimCodeForm({ initData, onLinked }: ClaimCodeFormProps) {
           </h1>
           <p className="text-sm leading-6 text-muted-foreground sm:text-base">
             You&apos;re almost there. Enter the linking code sent to your
-            institutional email to connect your student profile to Telegram.
+            email to connect your student profile to Telegram.
           </p>
         </div>
 
@@ -108,7 +108,7 @@ export function ClaimCodeForm({ initData, onLinked }: ClaimCodeFormProps) {
               className="mt-0.5 size-5 shrink-0 text-primary"
             />
             <div className="flex flex-col gap-1">
-              <p className="font-semibold">Check your institutional email</p>
+              <p className="font-semibold">Check your email</p>
               <p className="text-sm leading-5 text-muted-foreground">
                 Your linking code was sent to the email address you provided
                 when registering.
