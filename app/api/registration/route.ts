@@ -11,9 +11,6 @@ const registrationSchema = z.object({
         fullName: z.string().trim().min(2),
         matricNumber: z.string().trim().min(3),
         email: z.string().trim().email(),
-        telegramUsername: z.string().optional().default(""),
-        department: z.string().trim().min(1),
-        academicLevel: z.string().trim().min(1),
     }),
 
     profile: z.object({

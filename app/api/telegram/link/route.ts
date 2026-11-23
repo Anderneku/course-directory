@@ -83,7 +83,6 @@ export async function POST(request: NextRequest) {
             {
                 p_code_hash: codeHash,
                 p_telegram_user_id: telegramUser.id,
-                p_telegram_username: telegramUser.username ?? null,
             }
         );
 

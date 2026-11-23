@@ -18,8 +18,6 @@ export function Directory() {
     return students.filter((student) =>
       [
         student.display_name,
-        student.department,
-        student.academic_level,
         student.bio,
         student.hobbies.join(" "),
         student.sports.join(" "),

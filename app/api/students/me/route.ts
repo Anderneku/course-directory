@@ -19,9 +19,6 @@ export async function GET(request: NextRequest) {
           full_name,
           matric_number,
           email,
-          department,
-          academic_level,
-          telegram_username
         `)
                 .eq("id", student.id)
                 .maybeSingle();

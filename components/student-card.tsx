@@ -51,9 +51,6 @@ export function StudentCard({ student, hideName = false }: StudentCardProps) {
           <h2 className="break-words text-base font-semibold leading-6 sm:text-lg">
             {student.display_name}
           </h2>
-          <p className="text-sm text-muted-foreground">
-            {student.department} · {student.academic_level}
-          </p>
         </div>
       )}
     </Card>

@@ -123,8 +123,6 @@ export function PersonProfileView({ studentId }: PersonProfileViewProps) {
     (photo) => photo.photo_type === "additional",
   );
   const details = [
-    { label: "Department", value: student.department },
-    { label: "Academic level", value: student.academic_level },
     { label: "Bio", value: student.bio },
     { label: "Personality traits", value: student.personality_traits },
     { label: "Hobbies", value: student.hobbies },

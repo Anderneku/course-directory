@@ -56,8 +56,6 @@ export const directoryStudentSchema = z.object({
     // Student record fields.
     id: z.string().uuid(),
     full_name: z.string(),
-    department: z.string(),
-    academic_level: z.string(),
 
     // Signed photo URLs.
     photos: z.array(directoryPhotoSchema),

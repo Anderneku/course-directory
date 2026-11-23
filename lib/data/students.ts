@@ -13,8 +13,6 @@ type StudentPhotoRow = {
 type StudentRelation = {
   id: string;
   full_name: string;
-  department: string;
-  academic_level: string;
   student_photos: StudentPhotoRow[] | null;
 };
 
@@ -29,8 +27,6 @@ export type DirectoryPhoto = StudentPhotoRow & {
 export type DirectoryStudent = StudentProfile & {
   id: string;
   full_name: string;
-  department: string;
-  academic_level: string;
   photos: DirectoryPhoto[];
 };
 
@@ -60,8 +56,6 @@ const studentSelection = `
   students!inner (
     id,
     full_name,
-    department,
-    academic_level,
     student_photos (
       id,
       photo_type,
@@ -129,8 +123,6 @@ async function mapStudentProfile(
     ...studentProfile,
     id: student.id,
     full_name: student.full_name,
-    department: student.department,
-    academic_level: student.academic_level,
     photos,
   };
 }
