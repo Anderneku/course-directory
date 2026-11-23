@@ -12,7 +12,7 @@ export default function Home() {
 
 function HomePageContent() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto border-2 border-white bg-background p-4 font-sans text-primary-foreground">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background p-4 font-sans text-primary-foreground">
       <header className="flex items-center justify-center gap-4 p-4">
         <h1 className="cursor-default rounded-xl bg-primary p-4 font-sans text-2xl shadow-lg transition-all hover:scale-110 hover:rotate-12">
           200LVL

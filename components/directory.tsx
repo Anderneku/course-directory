@@ -49,7 +49,7 @@ export function Directory() {
   }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto border-2 border-white bg-background p-4 font-sans text-primary-foreground">
+    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background p-4 font-sans text-primary-foreground">
       <header className="flex items-center justify-center gap-4 p-4">
         <div className="relative w-full">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
