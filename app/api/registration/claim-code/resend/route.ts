@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { generateClaimCode } from "@/lib/claims/claim-code";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/audit-log";
 
 const resendSchema = z.object({
     submissionId: z.string().trim().min(1),
@@ -58,6 +59,13 @@ export async function POST(request: NextRequest) {
     }
 
     const { submissionId, email } = parsed.data;
+    await writeAuditLog({
+        action: "claim_code.resend_requested",
+        actorType: "system",
+        actorId: "google-apps-script",
+        submissionId,
+        newData: { emailDomain: email.split("@")[1] ?? null },
+    });
 
     // Generate a completely new, cryptographically random code.
     const { code, codeHash } = generateClaimCode();
@@ -78,6 +86,13 @@ export async function POST(request: NextRequest) {
 
     if (error) {
         console.error("Claim-code resend RPC failed:", error.message);
+        await writeAuditLog({
+            action: "claim_code.resend_requested",
+            actorType: "system",
+            actorId: "google-apps-script",
+            submissionId,
+            newData: { result: "failed", reason: "database_operation_failed" },
+        });
 
         return NextResponse.json(
             { success: false, message: "Unable to resend claim code." },
@@ -111,6 +126,14 @@ export async function POST(request: NextRequest) {
 
     // This is the only response containing the plaintext code.
     // Do not log it.
+    await writeAuditLog({
+        action: "claim_code.generated",
+        actorType: "system",
+        actorId: "google-apps-script",
+        submissionId,
+        newData: { expiresAt, operation: "resend" },
+    });
+
     return NextResponse.json(
         {
             success: true,

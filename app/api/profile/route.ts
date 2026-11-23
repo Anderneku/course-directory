@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getAuthenticatedStudent } from "@/lib/telegram/get-authenticated-student";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/audit-log";
 
 // All editable profile fields.
 // Limits prevent unnecessarily large database payloads.
@@ -196,6 +197,12 @@ export async function PATCH(request: Request) {
             );
         }
 
+        const { data: oldProfile } = await supabaseAdmin
+            .from("student_profiles")
+            .select(Object.keys(updates).join(","))
+            .eq("student_id", studentId)
+            .maybeSingle();
+
         // 4. Update only the authenticated student's profile.
         const { data: profile, error } = await supabaseAdmin
             .from("student_profiles")
@@ -230,6 +237,47 @@ export async function PATCH(request: Request) {
         }
 
         // 5. Return the updated profile.
+        const oldProfileRecord = oldProfile as Record<string, unknown> | null;
+        const updatesRecord = updates as Record<string, unknown>;
+        const oldData: Record<string, unknown> = {};
+        const newData: Record<string, unknown> = {};
+        for (const key of Object.keys(updates)) {
+            if (key === "is_visible") {
+                oldData[key] = oldProfileRecord?.[key] ?? null;
+                newData[key] = updatesRecord[key];
+            } else {
+                oldData[key] = typeof oldProfileRecord?.[key] === "string"
+                    ? oldProfileRecord[key]
+                    : Array.isArray(oldProfileRecord?.[key])
+                        ? oldProfileRecord[key]
+                        : null;
+                newData[key] = updatesRecord[key];
+            }
+        }
+
+        await writeAuditLog({
+            action: "profile.updated",
+            actorType: "student",
+            actorId: studentId,
+            studentId,
+            oldData,
+            newData,
+        });
+
+        if (
+            Object.prototype.hasOwnProperty.call(updates, "is_visible") &&
+            oldProfileRecord?.is_visible !== updates.is_visible
+        ) {
+            await writeAuditLog({
+                action: "profile.visibility_changed",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                oldData: { is_visible: oldProfileRecord?.is_visible ?? null },
+                newData: { is_visible: updates.is_visible },
+            });
+        }
+
         return NextResponse.json(
             {
                 success: true,

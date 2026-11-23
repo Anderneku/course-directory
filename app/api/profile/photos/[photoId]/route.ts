@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAuthenticatedStudent } from "@/lib/telegram/get-authenticated-student";
+import { writeAuditLog } from "@/lib/audit-log";
 
 type RouteContext = {
     params: Promise<{
@@ -76,6 +77,14 @@ export async function DELETE(
                 });
             }
         }
+
+        await writeAuditLog({
+            action: "photo.additional_deleted",
+            actorType: "student",
+            actorId: studentId,
+            studentId,
+            newData: { photoId, photoType: "additional", deleted: true },
+        });
 
         return NextResponse.json(
             {

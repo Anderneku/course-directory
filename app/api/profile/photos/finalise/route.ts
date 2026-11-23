@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAuthenticatedStudent } from "@/lib/telegram/get-authenticated-student";
+import { writeAuditLog } from "@/lib/audit-log";
 
 const BUCKET = "student-photos";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -115,6 +116,13 @@ export async function POST(request: NextRequest) {
         );
 
         if (!expectedPath.test(storagePath)) {
+            await writeAuditLog({
+                action: "photo.upload_failed",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                newData: { photoType, reason: "invalid_storage_path" },
+            });
             return NextResponse.json(
                 { success: false, message: "Invalid photo storage path." },
                 { status: 400 }
@@ -130,6 +138,13 @@ export async function POST(request: NextRequest) {
                 .download(storagePath);
 
         if (downloadError || !file) {
+            await writeAuditLog({
+                action: "photo.upload_failed",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                newData: { photoType, reason: "uploaded_object_not_found" },
+            });
             return NextResponse.json(
                 { success: false, message: "Uploaded photo could not be found." },
                 { status: 400 }
@@ -140,6 +155,13 @@ export async function POST(request: NextRequest) {
         if (file.size !== fileSize || file.size > MAX_FILE_SIZE || file.size < 1) {
             await removeUploadedObject(storagePath);
             uploadedPath = null;
+            await writeAuditLog({
+                action: "photo.upload_failed",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                newData: { photoType, reason: "invalid_file_size" },
+            });
 
             return NextResponse.json(
                 { success: false, message: "The uploaded photo has an invalid file size." },
@@ -154,6 +176,13 @@ export async function POST(request: NextRequest) {
         if (actualMimeType !== mimeType) {
             await removeUploadedObject(storagePath);
             uploadedPath = null;
+            await writeAuditLog({
+                action: "photo.upload_failed",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                newData: { photoType, reason: "invalid_mime_type" },
+            });
 
             return NextResponse.json(
                 { success: false, message: "The uploaded file does not match its declared image type." },
@@ -173,6 +202,13 @@ export async function POST(request: NextRequest) {
 
             if (error || !data?.success) {
                 console.error("Profile photo replacement failed:", error);
+                await writeAuditLog({
+                    action: "photo.upload_failed",
+                    actorType: "student",
+                    actorId: studentId,
+                    studentId,
+                    newData: { photoType: "profile", reason: "finalization_failed" },
+                });
 
                 await removeUploadedObject(storagePath);
                 uploadedPath = null;
@@ -192,6 +228,13 @@ export async function POST(request: NextRequest) {
             if (typeof oldStoragePath === "string") {
                 await removeUploadedObject(oldStoragePath);
             }
+            await writeAuditLog({
+                action: "photo.profile_replaced",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                newData: { photoType: "profile", replaced: true },
+            });
         } else {
             const { data, error } = await supabaseAdmin.rpc(
                 "add_student_additional_photo",
@@ -203,6 +246,16 @@ export async function POST(request: NextRequest) {
 
             if (error || !data?.success) {
                 console.error("Additional photo finalization failed:", error);
+                await writeAuditLog({
+                    action: "photo.upload_failed",
+                    actorType: "student",
+                    actorId: studentId,
+                    studentId,
+                    newData: {
+                        photoType: "additional",
+                        reason: error?.message?.includes("Maximum of five") ? "photo_limit" : "finalization_failed",
+                    },
+                });
 
                 await removeUploadedObject(storagePath);
                 uploadedPath = null;
@@ -219,6 +272,13 @@ export async function POST(request: NextRequest) {
             }
 
             uploadedPath = null;
+            await writeAuditLog({
+                action: "photo.additional_uploaded",
+                actorType: "student",
+                actorId: studentId,
+                studentId,
+                newData: { photoType: "additional", uploaded: true },
+            });
         }
 
         return NextResponse.json(

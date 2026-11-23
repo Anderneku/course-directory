@@ -8,6 +8,7 @@ import {
 } from "@/lib/telegram/check-membership";
 import { hashClaimCode } from "@/lib/claims/claim-code";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/audit-log";
 
 export async function POST(request: NextRequest) {
     try {
@@ -87,6 +88,12 @@ export async function POST(request: NextRequest) {
         );
 
         if (error || !data?.success) {
+            await writeAuditLog({
+                action: "account.linking_failed",
+                actorType: "student",
+                actorId: telegramUser.id,
+                newData: { reason: error ? "database_error" : "invalid_or_used_code" },
+            });
             return Response.json(
                 {
                     success: false,
@@ -97,6 +104,13 @@ export async function POST(request: NextRequest) {
         }
 
         // 6. Linking succeeded.
+        await writeAuditLog({
+            action: "account.claim_code_redeemed",
+            actorType: "student",
+            actorId: telegramUser.id,
+            studentId: typeof data.studentId === "string" ? data.studentId : null,
+            newData: { telegramUserId: telegramUser.id },
+        });
         return Response.json({
             success: true,
             message: "Your Telegram account has been linked successfully.",
