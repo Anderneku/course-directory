@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
 import { z } from "zod";
 
 import { writeAuditLog } from "@/lib/audit-log";
@@ -52,6 +53,17 @@ function jsonResponse(body: object, status = 200) {
         status,
         headers: { "Cache-Control": "no-store" },
     });
+}
+
+async function writeAuditLogSafely(input: Parameters<typeof writeAuditLog>[0]) {
+    try {
+        await writeAuditLog(input);
+    } catch (error) {
+        console.error("Registration photo audit logging failed:", {
+            action: input.action,
+            error: error instanceof Error ? error.name : "UnknownError",
+        });
+    }
 }
 
 export async function POST(request: NextRequest) {
@@ -125,6 +137,13 @@ export async function POST(request: NextRequest) {
     }
 
     const studentId = registration.student_id;
+    const filename = `${deterministicPhotoUuid(
+        submissionId,
+        photoType,
+        sortOrder
+    )}.jpg`;
+    const storagePath = `${studentId}/${photoType}/${filename}`;
+
     const { data: existingPhotos, error: existingPhotosError } = await supabaseAdmin
         .from("student_photos")
         .select("photo_type, sort_order, storage_path")
@@ -140,21 +159,33 @@ export async function POST(request: NextRequest) {
 
     const currentPhotos = existingPhotos ?? [];
     if (currentPhotos.length > 0) {
-        const profilePhotos = currentPhotos.filter((photo) => photo.photo_type === "profile");
-        const additionalPhotos = currentPhotos
-            .filter((photo) => photo.photo_type === "additional")
-            .sort((left, right) => left.sort_order - right.sort_order);
-        const finalizedSetIsComplete =
-            profilePhotos.length === 1 &&
-            profilePhotos[0].sort_order === 0 &&
-            additionalPhotos.length <= 5 &&
-            additionalPhotos.every((photo, index) => photo.sort_order === index + 1);
+        for (const photo of currentPhotos) {
+            if (
+                (photo.photo_type !== "profile" && photo.photo_type !== "additional") ||
+                typeof photo.sort_order !== "number" ||
+                !Number.isInteger(photo.sort_order) ||
+                (photo.photo_type === "profile" && photo.sort_order !== 0) ||
+                (photo.photo_type === "additional" &&
+                    (photo.sort_order < 1 || photo.sort_order > 5))
+            ) {
+                return jsonResponse({
+                    success: false,
+                    message: "Existing photo records do not match the submission.",
+                }, 409);
+            }
 
-        if (!finalizedSetIsComplete) {
-            return jsonResponse({
-                success: false,
-                message: "Existing photo records are incomplete. Manual review is required.",
-            }, 409);
+            const expectedExistingPath = `${studentId}/${photo.photo_type}/${deterministicPhotoUuid(
+                submissionId,
+                photo.photo_type,
+                photo.sort_order
+            )}.jpg`;
+
+            if (photo.storage_path !== expectedExistingPath) {
+                return jsonResponse({
+                    success: false,
+                    message: "Existing photo records do not match the submission.",
+                }, 409);
+            }
         }
 
         const finalizedPhoto = currentPhotos.find(
@@ -163,13 +194,20 @@ export async function POST(request: NextRequest) {
         if (!finalizedPhoto) {
             return jsonResponse({
                 success: false,
-                message: "This photo slot does not match the finalized submission.",
+                message: "The existing finalized photo set does not match the submission.",
+            }, 409);
+        }
+
+        if (finalizedPhoto.storage_path !== storagePath) {
+            return jsonResponse({
+                success: false,
+                message: "The existing finalized photo set does not match the submission.",
             }, 409);
         }
 
         const { data: storedFile, error: storedFileError } = await supabaseAdmin.storage
             .from(BUCKET)
-            .download(finalizedPhoto.storage_path);
+            .download(storagePath);
         if (storedFileError || !storedFile) {
             console.error("Finalized registration photo could not be retrieved:", {
                 code: storedFileError?.name,
@@ -180,16 +218,29 @@ export async function POST(request: NextRequest) {
 
         const storedBytes = Buffer.from(await storedFile.arrayBuffer());
         const storedMimeType = detectRegistrationPhotoMimeType(storedBytes);
-        if (!storedMimeType || storedBytes.length === 0) {
+        if (
+            storedMimeType !== "image/jpeg" ||
+            storedBytes.length === 0 ||
+            storedBytes.length > MAX_REGISTRATION_PHOTO_SIZE
+        ) {
+            return jsonResponse({ success: false, message: "The finalized photo is invalid." }, 409);
+        }
+
+        try {
+            await sharp(storedBytes, {
+                failOn: "warning",
+                limitInputPixels: 40_000_000,
+            }).stats();
+        } catch {
             return jsonResponse({ success: false, message: "The finalized photo is invalid." }, 409);
         }
 
         return jsonResponse({
             success: true,
             alreadyFinalized: true,
-            storagePath: finalizedPhoto.storage_path,
+            storagePath,
             photoType,
-            mimeType: storedMimeType,
+            mimeType: "image/jpeg",
             fileSize: storedBytes.length,
             sortOrder,
         });
@@ -207,7 +258,7 @@ export async function POST(request: NextRequest) {
         const reason = error instanceof RegistrationPhotoValidationError
             ? error.reason
             : "optimization_failed";
-        await writeAuditLog({
+        await writeAuditLogSafely({
             action: "photo.upload_failed",
             actorType: "system",
             actorId: "google-apps-script",
@@ -223,8 +274,6 @@ export async function POST(request: NextRequest) {
         }, 400);
     }
 
-    const filename = `${deterministicPhotoUuid(submissionId, photoType, sortOrder)}.jpg`;
-    const storagePath = `${studentId}/${photoType}/${filename}`;
     const { error: uploadError } = await supabaseAdmin.storage
         .from(BUCKET)
         .upload(storagePath, optimizedBytes, {
@@ -238,7 +287,7 @@ export async function POST(request: NextRequest) {
             code: uploadError.name,
             message: uploadError.message,
         });
-        await writeAuditLog({
+        await writeAuditLogSafely({
             action: "photo.upload_failed",
             actorType: "system",
             actorId: "google-apps-script",
@@ -257,5 +306,10 @@ export async function POST(request: NextRequest) {
         mimeType: "image/jpeg",
         fileSize: optimizedBytes.length,
         sortOrder,
+        originalSize: originalBytes.length,
+        optimizedSize: optimizedBytes.length,
+        compressionRatio: Number(
+            (optimizedBytes.length / originalBytes.length).toFixed(3)
+        ),
     });
 }
