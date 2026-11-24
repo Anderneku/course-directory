@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/audit-log";
 
 const BUCKET_NAME = "student-photos";
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -126,7 +127,73 @@ function isValidStoragePath(
     return filenamePattern.test(filename);
 }
 
+type FinalisePhoto = z.infer<typeof photoSchema>;
+
+async function cleanupUnfinalizedUploads(
+    studentId: string,
+    photos: FinalisePhoto[]
+): Promise<void> {
+    const candidates = [...new Set(
+        photos
+            .filter((photo) =>
+                isValidStoragePath(
+                    photo.storagePath,
+                    studentId,
+                    photo.photoType,
+                    photo.mimeType
+                )
+            )
+            .map((photo) => photo.storagePath)
+    )];
+
+    if (candidates.length === 0) return;
+
+    try {
+        const { data: existingPhotos, error: lookupError } = await supabaseAdmin
+            .from("student_photos")
+            .select("storage_path")
+            .eq("student_id", studentId);
+
+        if (lookupError) {
+            console.error("Could not check photo references before cleanup:", {
+                code: lookupError.code,
+                message: lookupError.message,
+            });
+            return;
+        }
+
+        const referencedPaths = new Set(
+            (existingPhotos ?? []).map((photo) => photo.storage_path)
+        );
+        const unreferencedPaths = candidates.filter(
+            (path) => !referencedPaths.has(path)
+        );
+
+        if (unreferencedPaths.length === 0) return;
+
+        const { error: removeError } = await supabaseAdmin.storage
+            .from(BUCKET_NAME)
+            .remove(unreferencedPaths);
+
+        if (removeError) {
+            console.error("Could not clean up unfinalized registration photos:", {
+                code: removeError.name,
+                message: removeError.message,
+                count: unreferencedPaths.length,
+            });
+        }
+    } catch (error) {
+        console.error("Unexpected registration photo cleanup error:", {
+            error: error instanceof Error ? error.name : "UnknownError",
+        });
+    }
+}
+
+
 export async function POST(request: Request) {
+    let cleanupStudentId: string | null = null;
+    let cleanupPhotos: FinalisePhoto[] = [];
+
     try {
         // 1. Authenticate the webhook.
         if (!verifyWebhookSecret(request)) {
@@ -163,42 +230,7 @@ export async function POST(request: Request) {
 
         const { submissionId, photos } = parsed.data;
 
-        // 3. Validate photo counts.
-        const profilePhotos = photos.filter(
-            (photo) => photo.photoType === "profile"
-        );
-
-        const additionalPhotos = photos.filter(
-            (photo) => photo.photoType === "additional"
-        );
-
-        if (profilePhotos.length !== 1) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Exactly one profile photo is required.",
-                },
-                {
-                    status: 400,
-                    headers: { "Cache-Control": "no-store" },
-                }
-            );
-        }
-
-        if (additionalPhotos.length > 5) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "A maximum of five additional photos is allowed.",
-                },
-                {
-                    status: 400,
-                    headers: { "Cache-Control": "no-store" },
-                }
-            );
-        }
-
-        // 4. Resolve the student from the processed registration.
+        // 3. Resolve the student from the processed registration.
         const { data: submission, error: submissionError } =
             await supabaseAdmin
                 .from("registration_submissions")
@@ -236,6 +268,44 @@ export async function POST(request: Request) {
         }
 
         const studentId = submission.student_id;
+        cleanupStudentId = studentId;
+        cleanupPhotos = photos;
+
+        // 4. Validate photo counts.
+        const profilePhotos = photos.filter(
+            (photo) => photo.photoType === "profile"
+        );
+        const additionalPhotos = photos.filter(
+            (photo) => photo.photoType === "additional"
+        );
+
+        if (profilePhotos.length !== 1) {
+            await cleanupUnfinalizedUploads(studentId, photos);
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Exactly one profile photo is required.",
+                },
+                {
+                    status: 400,
+                    headers: { "Cache-Control": "no-store" },
+                }
+            );
+        }
+
+        if (additionalPhotos.length > 5) {
+            await cleanupUnfinalizedUploads(studentId, photos);
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "A maximum of five additional photos is allowed.",
+                },
+                {
+                    status: 400,
+                    headers: { "Cache-Control": "no-store" },
+                }
+            );
+        }
 
         // 5. Validate duplicate paths and sort positions.
         const paths = new Set<string>();
@@ -243,6 +313,7 @@ export async function POST(request: Request) {
 
         for (const photo of photos) {
             if (paths.has(photo.storagePath)) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -260,6 +331,7 @@ export async function POST(request: Request) {
             const sortKey = `${photo.photoType}:${photo.sortOrder}`;
 
             if (sortPositions.has(sortKey)) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -278,6 +350,7 @@ export async function POST(request: Request) {
                 photo.photoType === "profile" &&
                 photo.sortOrder !== 0
             ) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -298,6 +371,7 @@ export async function POST(request: Request) {
                     photo.mimeType
                 )
             ) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -325,6 +399,7 @@ export async function POST(request: Request) {
                     "Photo download verification failed:",
                     downloadError
                 );
+                await cleanupUnfinalizedUploads(studentId, photos);
 
                 return NextResponse.json(
                     {
@@ -341,6 +416,7 @@ export async function POST(request: Request) {
             const actualSize = file.size;
 
             if (actualSize < 1 || actualSize > MAX_PHOTO_SIZE) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -354,6 +430,7 @@ export async function POST(request: Request) {
             }
 
             if (actualSize !== photo.fileSize) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -370,6 +447,7 @@ export async function POST(request: Request) {
             const actualMimeType = detectImageMimeType(buffer);
 
             if (!actualMimeType || actualMimeType !== photo.mimeType) {
+                await cleanupUnfinalizedUploads(studentId, photos);
                 return NextResponse.json(
                     {
                         success: false,
@@ -400,6 +478,18 @@ export async function POST(request: Request) {
 
         if (rpcError) {
             console.error("Photo finalization RPC failed:", rpcError);
+            await cleanupUnfinalizedUploads(studentId, photos);
+            await writeAuditLog({
+                action: "photo.upload_failed",
+                actorType: "system",
+                actorId: "google-apps-script",
+                studentId,
+                submissionId,
+                newData: {
+                    reason: "database_finalization_failed",
+                    code: rpcError.code,
+                },
+            });
 
             return NextResponse.json(
                 {
@@ -412,6 +502,18 @@ export async function POST(request: Request) {
                 }
             );
         }
+
+        await writeAuditLog({
+            action: "registration.photos_finalized",
+            actorType: "system",
+            actorId: "google-apps-script",
+            studentId,
+            submissionId,
+            newData: {
+                photoCount: verifiedPhotos.length,
+                alreadyFinalized: result?.alreadyFinalized ?? false,
+            },
+        });
 
         return NextResponse.json(
             {
@@ -427,6 +529,9 @@ export async function POST(request: Request) {
         );
     } catch (error) {
         console.error("Photo finalization error:", error);
+        if (cleanupStudentId) {
+            await cleanupUnfinalizedUploads(cleanupStudentId, cleanupPhotos);
+        }
 
         return NextResponse.json(
             {

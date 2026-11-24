@@ -167,9 +167,9 @@ export function PersonProfileView({ studentId }: PersonProfileViewProps) {
                   src={profilePhoto.url}
                   alt={student.display_name}
                   fill
-                  priority
-                  unoptimized
+                  preload
                   sizes="(max-width: 768px) 100vw, 40vw"
+                  quality={75}
                   className="object-cover object-[center_30%]"
               />
               ) : (

@@ -47,18 +47,45 @@ export async function POST(request: NextRequest) {
 
     const input = parsed.data;
     const action = input.action as AuditAction;
+    const safeReasons = new Set([
+        "email_send_exception",
+        "provider_error",
+        "network_error",
+        "timeout",
+        "retry",
+        "cooldown",
+        "hourly_limit",
+        "unknown",
+    ]);
+    const newData: Record<string, unknown> = {
+        providerAccepted:
+            input.action === "claim_code.email_sent"
+                ? true
+                : input.action === "claim_code.email_failed"
+                    ? false
+                    : input.providerAccepted ?? null,
+        attempt: input.attempt ?? null,
+        reason: input.reason && safeReasons.has(input.reason)
+            ? input.reason
+            : input.reason
+                ? "redacted_error_details"
+                : null,
+    };
+
+    if (input.action.startsWith("claim_code.email_")) {
+        newData.delivered = null;
+        newData.deliveryStatus = "unknown";
+    } else {
+        newData.delivered = input.delivered ?? null;
+    }
+
     await writeAuditLog({
         action,
         actorType: "system",
         actorId: "google-apps-script",
         studentId: input.studentId ?? null,
         submissionId: input.submissionId ?? null,
-        newData: {
-            providerAccepted: input.providerAccepted,
-            delivered: input.delivered,
-            attempt: input.attempt,
-            reason: input.reason,
-        },
+        newData,
     });
 
     return NextResponse.json({ success: true }, {

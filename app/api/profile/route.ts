@@ -100,7 +100,7 @@ export async function GET(request: Request) {
             (photosResult.data ?? []).map(async (photo) => {
                 const { data, error } = await supabaseAdmin.storage
                     .from("student-photos")
-                    .createSignedUrl(photo.storage_path, 3600);
+                    .createSignedUrl(photo.storage_path, 6 * 60 * 60);
 
                 if (error || !data) {
                     console.error(

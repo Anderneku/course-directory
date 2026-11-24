@@ -92,7 +92,7 @@ async function mapStudentProfile(
     selectedPhotos.map(async (photo) => {
       const { data, error } = await supabaseAdmin.storage
         .from("student-photos")
-        .createSignedUrl(photo.storage_path, 60 * 60);
+        .createSignedUrl(photo.storage_path, 6 * 60 * 60);
 
       if (error || !data) {
         console.error(`Failed to sign student photo ${photo.id}:`, {
