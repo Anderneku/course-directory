@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 
 export const MAX_REGISTRATION_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -9,6 +10,27 @@ export type RegistrationPhotoMimeType =
     | "image/jpeg"
     | "image/png"
     | "image/webp";
+
+export function getRegistrationPhotoStoragePath(
+    studentId: string,
+    submissionId: string,
+    photoType: RegistrationPhotoType,
+    sortOrder: number
+): string {
+    const hex = createHash("sha256")
+        .update(`registration-photo\0${submissionId}\0${photoType}\0${sortOrder}`)
+        .digest("hex")
+        .slice(0, 32)
+        .split("");
+
+    hex[12] = "5";
+    hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+
+    const value = hex.join("");
+    const uuid = `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
+
+    return `${studentId}/${photoType}/${uuid}.jpg`;
+}
 
 export class RegistrationPhotoValidationError extends Error {
     readonly reason: "empty" | "too_large" | "unsupported" | "mime_mismatch" | "invalid_image";

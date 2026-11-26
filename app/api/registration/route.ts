@@ -1,9 +1,9 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { generateClaimCode } from "@/lib/claims/claim-code";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+
 import { writeAuditLog } from "@/lib/audit-log";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isValidWebhookSecret } from "@/lib/webhook-auth";
 
 const registrationSchema = z.object({
     submissionId: z.string().min(1),
@@ -36,20 +36,40 @@ const registrationSchema = z.object({
     }),
 });
 
-export async function POST(request: NextRequest) {
-    // 1. Verify webhook secret.
-    const suppliedSecret = request.headers.get("x-webhook-secret");
-    const expectedSecret = process.env.WEBHOOK_SECRET;
+type RegistrationAuditInput = Parameters<typeof writeAuditLog>[0];
 
-    if (!expectedSecret || suppliedSecret !== expectedSecret) {
-        return NextResponse.json(
-            { error: "Unauthorized" },
-            { status: 401 }
-        );
+async function writeAuditLogSafely(input: RegistrationAuditInput): Promise<void> {
+    try {
+        await writeAuditLog(input);
+    } catch (error) {
+        console.error("Registration audit logging failed:", {
+            action: input.action,
+            error: error instanceof Error ? error.name : "UnknownError",
+        });
+    }
+}
+
+function logDatabaseError(stage: string, error: {
+    code?: string;
+    message: string;
+    details?: string;
+    hint?: string;
+}) {
+    console.error("Registration database operation failed:", {
+        stage,
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+    });
+}
+
+export async function POST(request: NextRequest) {
+    if (!isValidWebhookSecret(request.headers.get("x-webhook-secret"))) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     try {
-        // 2. Parse and validate request body.
         const body = await request.json();
         const parsed = registrationSchema.safeParse(body);
 
@@ -64,7 +84,7 @@ export async function POST(request: NextRequest) {
         }
 
         const input = parsed.data;
-        await writeAuditLog({
+        await writeAuditLogSafely({
             action: "registration.received",
             actorType: "system",
             actorId: "google-apps-script",
@@ -72,60 +92,31 @@ export async function POST(request: NextRequest) {
             newData: { status: "received" },
         });
 
-        // 3. Register the student before issuing any claim code.
-        const { data: registration, error: registrationError } = await supabaseAdmin.rpc(
-            "register_student",
-            {
+        const { data: registration, error: registrationError } =
+            await supabaseAdmin.rpc("register_student_with_email_job", {
                 p_submission_id: input.submissionId,
                 p_raw_data: body,
                 p_student: input.student,
                 p_profile: input.profile,
-            }
-        );
-
-        // if (registrationError) {
-        //     console.error("Registration RPC error:", registrationError);
-        //     return NextResponse.json(
-        //         { success: false, message: "Registration failed." },
-        //         { status: 500 }
-        //     );
-        // }
-        if (registrationError) {
-            console.error("Registration RPC error:", {
-                code: registrationError.code,
-                message: registrationError.message,
-                details: registrationError.details,
-                hint: registrationError.hint,
             });
-            await writeAuditLog({
+
+        if (registrationError) {
+            logDatabaseError("register_student_with_email_job", registrationError);
+            await writeAuditLogSafely({
                 action: "registration.failed",
                 actorType: "system",
                 actorId: "google-apps-script",
                 submissionId: input.submissionId,
                 newData: {
-                    stage: "register_student",
+                    stage: "register_student_with_email_job",
                     code: registrationError.code,
                     reason: "database_operation_failed",
                 },
             });
 
             return NextResponse.json(
-                {
-                    success: false,
-                    message: "Registration failed.",
-                    debug: {
-                        code: registrationError.code,
-                        message: registrationError.message,
-                        details: registrationError.details,
-                        hint: registrationError.hint,
-                    },
-                },
-                {
-                    status: 500,
-                    headers: {
-                        "Cache-Control": "no-store",
-                    },
-                }
+                { success: false, message: "Registration failed." },
+                { status: 500, headers: { "Cache-Control": "no-store" } }
             );
         }
 
@@ -138,114 +129,104 @@ export async function POST(request: NextRequest) {
             registration.studentId.length === 0
         ) {
             console.error("Registration RPC returned an invalid result.");
-            await writeAuditLog({
+            await writeAuditLogSafely({
                 action: "registration.failed",
                 actorType: "system",
                 actorId: "google-apps-script",
                 submissionId: input.submissionId,
-                newData: { stage: "register_student", reason: "invalid_rpc_result" },
+                newData: {
+                    stage: "register_student_with_email_job",
+                    reason: "invalid_rpc_result",
+                },
             });
+
             return NextResponse.json(
                 { success: false, message: "Registration failed." },
                 { status: 500 }
             );
         }
 
-        if (registration.duplicate) {
-            await writeAuditLog({
-                action: "registration.completed",
-                actorType: "system",
-                actorId: "google-apps-script",
-                studentId: registration.studentId,
-                submissionId: input.submissionId,
-                newData: { duplicate: true },
-            });
-            return NextResponse.json({
-                success: true,
-                duplicate: true,
-                studentId: registration.studentId,
-            });
-        }
+        const { data: emailJob, error: emailJobError } = await supabaseAdmin
+            .from("email_outbox")
+            .select("id")
+            .eq("submission_id", input.submissionId)
+            .maybeSingle();
 
-        const expiresAt = new Date(
-            Date.now() + 24 * 60 * 60 * 1000
-        ).toISOString();
-        await writeAuditLog({
-            action: "registration.student_created",
-            actorType: "system",
-            actorId: "google-apps-script",
-            studentId: registration.studentId,
-            submissionId: input.submissionId,
-            newData: { status: "created" },
-        });
-        await writeAuditLog({
-            action: "registration.profile_created",
-            actorType: "system",
-            actorId: "google-apps-script",
-            studentId: registration.studentId,
-            submissionId: input.submissionId,
-            newData: { status: "created" },
-        });
-
-        const { code, codeHash } = generateClaimCode();
-
-        const { error: claimError } = await supabaseAdmin.rpc(
-            "issue_claim_code",
-            {
-                p_student_id: registration.studentId,
-                p_code_hash: codeHash,
-                p_expires_at: expiresAt,
-            }
-        );
-
-        if (claimError) {
-            console.error("Claim code RPC error:", claimError);
-            await writeAuditLog({
+        if (emailJobError) {
+            logDatabaseError("email_outbox_lookup", emailJobError);
+            await writeAuditLogSafely({
                 action: "registration.failed",
                 actorType: "system",
                 actorId: "google-apps-script",
                 studentId: registration.studentId,
                 submissionId: input.submissionId,
-                newData: { stage: "issue_claim_code", reason: "database_operation_failed" },
+                newData: { stage: "email_outbox_lookup", reason: "database_operation_failed" },
             });
+
             return NextResponse.json(
-                { success: false, message: "Unable to create linking code." },
-                { status: 500 }
+                { success: false, message: "Registration failed." },
+                { status: 500, headers: { "Cache-Control": "no-store" } }
             );
         }
 
-        await writeAuditLog({
-            action: "claim_code.generated",
-            actorType: "system",
-            actorId: "google-apps-script",
-            studentId: registration.studentId,
-            submissionId: input.submissionId,
-            newData: { expiresAt },
-        });
-        await writeAuditLog({
+        if (!emailJob || typeof emailJob.id !== "string" || !emailJob.id) {
+            console.error("Registration completed without a matching email outbox job.", {
+                submissionId: input.submissionId,
+            });
+            await writeAuditLogSafely({
+                action: "registration.failed",
+                actorType: "system",
+                actorId: "google-apps-script",
+                studentId: registration.studentId,
+                submissionId: input.submissionId,
+                newData: { stage: "email_outbox_lookup", reason: "job_not_found" },
+            });
+
+            return NextResponse.json(
+                { success: false, message: "Registration failed." },
+                { status: 500, headers: { "Cache-Control": "no-store" } }
+            );
+        }
+
+        if (!registration.duplicate) {
+            await writeAuditLogSafely({
+                action: "registration.student_created",
+                actorType: "system",
+                actorId: "google-apps-script",
+                studentId: registration.studentId,
+                submissionId: input.submissionId,
+                newData: { status: "created" },
+            });
+            await writeAuditLogSafely({
+                action: "registration.profile_created",
+                actorType: "system",
+                actorId: "google-apps-script",
+                studentId: registration.studentId,
+                submissionId: input.submissionId,
+                newData: { status: "created" },
+            });
+        }
+
+        await writeAuditLogSafely({
             action: "registration.completed",
             actorType: "system",
             actorId: "google-apps-script",
             studentId: registration.studentId,
             submissionId: input.submissionId,
-            newData: { duplicate: false },
+            newData: { duplicate: registration.duplicate },
         });
 
-        return NextResponse.json({
-            success: true,
-            duplicate: false,
-            studentId: registration.studentId,
-            claimCode: code,
-        });
-
+        return NextResponse.json(
+            {
+                success: true,
+                duplicate: registration.duplicate,
+                studentId: registration.studentId,
+                emailJobId: emailJob.id,
+            },
+            { headers: { "Cache-Control": "no-store" } }
+        );
     } catch (error) {
         console.error("Registration API error:", error);
-        await writeAuditLog({
-            action: "registration.failed",
-            actorType: "system",
-            actorId: "google-apps-script",
-            newData: { stage: "unexpected_error", reason: "server_error" },
-        });
 
         return NextResponse.json(
             { error: "Invalid request or server error." },

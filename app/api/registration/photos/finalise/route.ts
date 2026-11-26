@@ -6,6 +6,10 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit-log";
+import {
+    getRegistrationPhotoStoragePath,
+    optimizeRegistrationPhoto,
+} from "@/lib/registration-photo-optimization";
 
 const BUCKET_NAME = "student-photos";
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -25,6 +29,7 @@ const photoSchema = z.object({
 const requestSchema = z.object({
     submissionId: z.string().trim().min(1).max(200),
     photos: z.array(photoSchema).min(1).max(6),
+    optimize: z.boolean().optional(),
 });
 
 type SupportedMimeType =
@@ -83,22 +88,10 @@ function detectImageMimeType(buffer: Buffer): SupportedMimeType | null {
     return null;
 }
 
-function expectedExtension(mimeType: SupportedMimeType): string {
-    switch (mimeType) {
-        case "image/jpeg":
-            return "jpg";
-        case "image/png":
-            return "png";
-        case "image/webp":
-            return "webp";
-    }
-}
-
 function isValidStoragePath(
     path: string,
     studentId: string,
-    photoType: "profile" | "additional",
-    mimeType: SupportedMimeType
+    photoType: "profile" | "additional"
 ): boolean {
     const parts = path.split("/");
 
@@ -116,11 +109,9 @@ function isValidStoragePath(
         return false;
     }
 
-    const extension = expectedExtension(mimeType);
-
     const filenamePattern =
         new RegExp(
-            `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.${extension}$`,
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$",
             "i"
         );
 
@@ -139,8 +130,7 @@ async function cleanupUnfinalizedUploads(
                 isValidStoragePath(
                     photo.storagePath,
                     studentId,
-                    photo.photoType,
-                    photo.mimeType
+                    photo.photoType
                 )
             )
             .map((photo) => photo.storagePath)
@@ -229,6 +219,7 @@ export async function POST(request: Request) {
         }
 
         const { submissionId, photos } = parsed.data;
+        const shouldOptimize = parsed.data.optimize === true;
 
         // 3. Resolve the student from the processed registration.
         const { data: submission, error: submissionError } =
@@ -367,8 +358,13 @@ export async function POST(request: Request) {
                 !isValidStoragePath(
                     photo.storagePath,
                     studentId,
+                    photo.photoType
+                ) ||
+                photo.storagePath !== getRegistrationPhotoStoragePath(
+                    studentId,
+                    submissionId,
                     photo.photoType,
-                    photo.mimeType
+                    photo.sortOrder
                 )
             ) {
                 await cleanupUnfinalizedUploads(studentId, photos);
@@ -460,12 +456,73 @@ export async function POST(request: Request) {
                 );
             }
 
+            let finalizedSize = actualSize;
+            let finalizedMimeType = actualMimeType;
+
+            if (shouldOptimize) {
+                let optimizedBytes: Buffer;
+                try {
+                    optimizedBytes = await optimizeRegistrationPhoto(
+                        buffer,
+                        photo.photoType,
+                        actualMimeType
+                    );
+                } catch (error) {
+                    console.error("Registration photo optimization failed:", {
+                        photoType: photo.photoType,
+                        sortOrder: photo.sortOrder,
+                        error: error instanceof Error ? error.name : "UnknownError",
+                    });
+                    await cleanupUnfinalizedUploads(studentId, photos);
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "An uploaded photo could not be optimized.",
+                        },
+                        {
+                            status: 422,
+                            headers: { "Cache-Control": "no-store" },
+                        }
+                    );
+                }
+
+                const { error: optimizationUploadError } =
+                    await supabaseAdmin.storage
+                        .from(BUCKET_NAME)
+                        .upload(photo.storagePath, optimizedBytes, {
+                            contentType: "image/jpeg",
+                            cacheControl: "3600",
+                            upsert: true,
+                        });
+
+                if (optimizationUploadError) {
+                    console.error("Optimized registration photo storage failed:", {
+                        code: optimizationUploadError.name,
+                        message: optimizationUploadError.message,
+                    });
+                    await cleanupUnfinalizedUploads(studentId, photos);
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "Unable to store an optimized photo.",
+                        },
+                        {
+                            status: 500,
+                            headers: { "Cache-Control": "no-store" },
+                        }
+                    );
+                }
+
+                finalizedSize = optimizedBytes.length;
+                finalizedMimeType = "image/jpeg";
+            }
+
             verifiedPhotos.push({
                 photo_type: photo.photoType,
                 sort_order: photo.sortOrder,
                 storage_path: photo.storagePath,
-                mime_type: actualMimeType,
-                file_size: actualSize,
+                mime_type: finalizedMimeType,
+                file_size: finalizedSize,
             });
         }
 

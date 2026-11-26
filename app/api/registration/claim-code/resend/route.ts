@@ -12,6 +12,19 @@ const resendSchema = z.object({
     email: z.string().trim().email(),
 });
 
+type ResendAuditInput = Parameters<typeof writeAuditLog>[0];
+
+async function writeAuditLogSafely(input: ResendAuditInput): Promise<void> {
+    try {
+        await writeAuditLog(input);
+    } catch (error) {
+        console.error("Claim-code resend audit logging failed:", {
+            action: input.action,
+            error: error instanceof Error ? error.name : "UnknownError",
+        });
+    }
+}
+
 function isValidWebhookSecret(provided: string | null): boolean {
     const expected = process.env.WEBHOOK_SECRET;
 
@@ -59,7 +72,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { submissionId, email } = parsed.data;
-    await writeAuditLog({
+    await writeAuditLogSafely({
         action: "claim_code.resend_requested",
         actorType: "system",
         actorId: "google-apps-script",
@@ -86,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
         console.error("Claim-code resend RPC failed:", error.message);
-        await writeAuditLog({
+        await writeAuditLogSafely({
             action: "claim_code.resend_requested",
             actorType: "system",
             actorId: "google-apps-script",
@@ -126,7 +139,7 @@ export async function POST(request: NextRequest) {
 
     // This is the only response containing the plaintext code.
     // Do not log it.
-    await writeAuditLog({
+    await writeAuditLogSafely({
         action: "claim_code.generated",
         actorType: "system",
         actorId: "google-apps-script",

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { writeAuditLog } from "@/lib/audit-log";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
     detectRegistrationPhotoMimeType,
+    getRegistrationPhotoStoragePath,
     MAX_REGISTRATION_PHOTO_SIZE,
     optimizeRegistrationPhoto,
     RegistrationPhotoValidationError,
@@ -28,24 +29,6 @@ function isValidWebhookSecret(provided: string | null): boolean {
     const expectedBuffer = Buffer.from(expected);
     return providedBuffer.length === expectedBuffer.length &&
         timingSafeEqual(providedBuffer, expectedBuffer);
-}
-
-function deterministicPhotoUuid(
-    submissionId: string,
-    photoType: "profile" | "additional",
-    sortOrder: number
-): string {
-    const hex = createHash("sha256")
-        .update(`registration-photo\0${submissionId}\0${photoType}\0${sortOrder}`)
-        .digest("hex")
-        .slice(0, 32)
-        .split("");
-
-    hex[12] = "5";
-    hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
-
-    const value = hex.join("");
-    return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
 }
 
 function jsonResponse(body: object, status = 200) {
@@ -137,12 +120,12 @@ export async function POST(request: NextRequest) {
     }
 
     const studentId = registration.student_id;
-    const filename = `${deterministicPhotoUuid(
+    const storagePath = getRegistrationPhotoStoragePath(
+        studentId,
         submissionId,
         photoType,
         sortOrder
-    )}.jpg`;
-    const storagePath = `${studentId}/${photoType}/${filename}`;
+    );
 
     const { data: existingPhotos, error: existingPhotosError } = await supabaseAdmin
         .from("student_photos")
@@ -174,11 +157,12 @@ export async function POST(request: NextRequest) {
                 }, 409);
             }
 
-            const expectedExistingPath = `${studentId}/${photo.photo_type}/${deterministicPhotoUuid(
+            const expectedExistingPath = getRegistrationPhotoStoragePath(
+                studentId,
                 submissionId,
                 photo.photo_type,
                 photo.sort_order
-            )}.jpg`;
+            );
 
             if (photo.storage_path !== expectedExistingPath) {
                 return jsonResponse({

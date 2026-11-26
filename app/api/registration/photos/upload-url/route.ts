@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual, randomUUID } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
+import { getRegistrationPhotoStoragePath } from "@/lib/registration-photo-optimization";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const BUCKET = "student-photos";
@@ -39,19 +40,6 @@ function isValidWebhookSecret(provided: string | null): boolean {
     }
 
     return timingSafeEqual(providedBuffer, expectedBuffer);
-}
-
-function extensionForMimeType(mimeType: string): string {
-    switch (mimeType) {
-        case "image/jpeg":
-            return "jpg";
-        case "image/png":
-            return "png";
-        case "image/webp":
-            return "webp";
-        default:
-            throw new Error("Unsupported image type.");
-    }
 }
 
 export async function POST(request: NextRequest) {
@@ -211,13 +199,16 @@ export async function POST(request: NextRequest) {
     const uploads = [];
 
     for (const item of requestedPhotos) {
-        const extension = extensionForMimeType(item.photo.mimeType);
-        const filename = `${randomUUID()}.${extension}`;
-        const path = `${studentId}/${item.photoType}/${filename}`;
+        const path = getRegistrationPhotoStoragePath(
+            studentId,
+            submissionId,
+            item.photoType,
+            item.sortOrder
+        );
 
         const { data, error } = await supabaseAdmin.storage
             .from(BUCKET)
-            .createSignedUploadUrl(path);
+            .createSignedUploadUrl(path, { upsert: true });
 
         if (error || !data) {
             console.error(
