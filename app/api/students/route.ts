@@ -1,4 +1,4 @@
-
+import { unstable_rethrow } from "next/navigation";
 import { NextRequest, NextResponse } from "next/server";
 import { requireLinkedStudent } from "@/lib/telegram/require-linked-student";
 import { authErrorResponse } from "@/lib/telegram/auth-response";
@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
             },
         );
     } catch (error) {
+        unstable_rethrow(error);
         return authErrorResponse(error);
     }
 }

@@ -1,4 +1,4 @@
-
+import { unstable_rethrow } from "next/navigation";
 import { NextRequest, NextResponse } from "next/server";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
             }
         );
     } catch (error) {
+        unstable_rethrow(error);
         return authErrorResponse(error);
     }
 }

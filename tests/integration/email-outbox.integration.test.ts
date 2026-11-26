@@ -294,11 +294,6 @@ describe.sequential("Supabase email outbox RPC integration", () => {
             matricNumber: "",
             email: `vitest-invalid-${randomUUID()}@example.test`,
         };
-        fixture = {
-            submissionId,
-            student,
-            profile: {},
-        };
 
         const result = await supabase.rpc(
             "register_student_with_email_job",
@@ -310,16 +305,20 @@ describe.sequential("Supabase email outbox RPC integration", () => {
             }
         );
 
-        expect(result.error || getSingleRow(result.data)?.success === false).toBeTruthy();
+        expect(
+            result.error || getSingleRow(result.data)?.success === false
+        ).toBeTruthy();
 
         const outbox = await supabase
             .from("email_outbox")
             .select("id")
             .eq("submission_id", submissionId);
+
         const submissions = await supabase
             .from("registration_submissions")
             .select("submission_id")
             .eq("submission_id", submissionId);
+
         expect(outbox.error).toBeNull();
         expect(submissions.error).toBeNull();
         expect(outbox.data).toHaveLength(0);
