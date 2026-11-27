@@ -114,6 +114,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (!data?.success) {
+        console.error("Claim-code resend rejected by RPC:", {
+            reason: data?.reason,
+            retryAfterSeconds: data?.retryAfterSeconds,
+            submissionId,
+        });
         if (
             data?.reason === "cooldown" ||
             data?.reason === "hourly_limit"
