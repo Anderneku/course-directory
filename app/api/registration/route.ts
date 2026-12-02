@@ -16,7 +16,7 @@ const registrationSchema = z.object({
 
     profile: z.object({
         displayName: z.string().trim().min(1),
-        bio: z.string().max(300).default(""),
+        bio: z.string().max(1000).default(""),
         personalityTraits: z.string().default(""),
         hobbies: z.array(z.string()).default([]),
         freeTimeActivities: z.string().default(""),
