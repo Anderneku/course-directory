@@ -34,6 +34,7 @@ export function StudentCard({ student, hideName = false }: StudentCardProps) {
             src={profilePhoto.url}
             alt={hideName ? "Student profile photo" : student.display_name}
             fill
+            unoptimized
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
             quality={75}
             loading="lazy"

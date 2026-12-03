@@ -30,6 +30,7 @@ export function ProfilePhotoCarousel({
                 src={photo.url}
                 alt={`${studentName} additional photo ${index + 1}`}
                 fill
+                unoptimized
                 sizes="(max-width: 640px) 85vw, 50vw"
                 quality={75}
                 loading={index === 0 ? "eager" : "lazy"}

@@ -445,7 +445,7 @@ export function ProfileEditor() {
           <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
             <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
               {profilePhoto ? (
-                <Image src={profilePhoto.url} alt="Profile" fill sizes="180px" quality={75} className="object-cover" />
+                <Image src={profilePhoto.url} alt="Profile" fill unoptimized sizes="180px" quality={75} className="object-cover" />
               ) : (
                 <div className="flex h-full items-center justify-center"><Camera className="size-8 text-muted-foreground" /></div>
               )}
@@ -475,7 +475,7 @@ export function ProfileEditor() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {additionalPhotos.map((photo) => (
                 <div key={photo.id} className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
-                  <Image src={photo.url} alt="Additional profile photo" fill sizes="(max-width: 640px) 50vw, 33vw" quality={75} className="object-cover" />
+                  <Image src={photo.url} alt="Additional profile photo" fill unoptimized sizes="(max-width: 640px) 50vw, 33vw" quality={75} className="object-cover" />
                   <button
                     type="button"
                     onClick={() => void deletePhoto(photo)}
