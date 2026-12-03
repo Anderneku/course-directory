@@ -6,6 +6,24 @@ type AccessShellProps = {
   children: ReactNode;
 };
 
+export function CourseFormCallout() {
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-muted-foreground">
+        Haven&apos;t filled out the course directory form yet?
+      </p>
+      <a
+        className="font-semibold text-primary underline underline-offset-4"
+        href="https://docs.google.com/forms/d/e/1FAIpQLScd3lWE88Tbn9zdN7f5FfvpGTgh1u3IwXGI5syXWIi9ceWcsA/viewform"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Fill it out here
+      </a>
+    </div>
+  );
+}
+
 export function AccessShell({ badge, children }: AccessShellProps) {
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-background p-2 text-foreground sm:p-4">
@@ -21,6 +39,9 @@ export function AccessShell({ badge, children }: AccessShellProps) {
             {badge}
           </span>
         </header>
+        <div className="pt-4">
+          <CourseFormCallout />
+        </div>
         <div className="flex flex-1 flex-col justify-center py-8">{children}</div>
       </div>
     </main>

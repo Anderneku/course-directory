@@ -7,7 +7,6 @@ import { ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ProfilePhotoCarousel } from "@/components/profilePhotoCarousel";
 import type { DirectoryStudent } from "@/lib/data/students";
-import { useTelegramInitData } from "@/components/telegram/telegram-auth-context";
 import { Button } from "@/components/ui/button";
 
 type PersonProfileViewProps = {
@@ -28,7 +27,6 @@ function getInitials(name: string) {
 }
 
 export function PersonProfileView({ studentId }: PersonProfileViewProps) {
-  const initData = useTelegramInitData();
   const [student, setStudent] = useState<DirectoryStudent | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
@@ -39,14 +37,9 @@ export function PersonProfileView({ studentId }: PersonProfileViewProps) {
 
     async function loadStudent() {
       try {
-        if (!initData) {
-          throw new Error("Telegram authentication data is unavailable.");
-        }
-
         const response = await fetch(
           `/api/students/${encodeURIComponent(studentId)}`,
           {
-            headers: { "x-telegram-init-data": initData },
             cache: "no-store",
             signal: controller.signal,
           },
@@ -60,11 +53,7 @@ export function PersonProfileView({ studentId }: PersonProfileViewProps) {
           !("student" in result) ||
           !result.student
         ) {
-          throw new Error(
-            response.status === 401 || response.status === 403
-              ? "Your Telegram session is no longer authorized. Reopen the Mini App and try again."
-              : "Unable to load this student profile.",
-          );
+          throw new Error("Unable to load this student profile.");
         }
 
         if (!isCancelled) {
@@ -87,7 +76,7 @@ export function PersonProfileView({ studentId }: PersonProfileViewProps) {
       isCancelled = true;
       controller.abort();
     };
-  }, [initData, retryCount, studentId]);
+  }, [retryCount, studentId]);
 
   if (!student) {
     return (

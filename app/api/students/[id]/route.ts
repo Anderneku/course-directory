@@ -1,6 +1,5 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireLinkedStudent } from "@/lib/telegram/require-linked-student";
 import { authErrorResponse } from "@/lib/telegram/auth-response";
 import { getStudentById } from "@/lib/data/students";
 
@@ -11,12 +10,10 @@ type RouteContext = {
 };
 
 export async function GET(
-    request: NextRequest,
+    _request: NextRequest,
     context: RouteContext,
 ) {
     try {
-        await requireLinkedStudent(request);
-
         const { id } = await context.params;
 
         const student = await getStudentById(id);

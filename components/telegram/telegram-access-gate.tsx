@@ -3,10 +3,14 @@
 
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, LoaderCircle } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 import { Navbar } from "@/components/navbar";
 import { Button } from "@/components/ui/button";
-import { AccessShell } from "@/components/telegram/access-shell";
+import {
+  AccessShell,
+  CourseFormCallout,
+} from "@/components/telegram/access-shell";
 import { ClaimCodeForm } from "@/components/telegram/claim-code-form";
 import { TelegramAuthProvider } from "@/components/telegram/telegram-auth-context";
 
@@ -26,16 +30,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function TelegramAccessGate({ children }: Props) {
+  const pathname = usePathname();
+  const isProfilePage = pathname === "/profile";
   const [status, setStatus] = useState<SessionStatus>("loading");
   const [initData, setInitData] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    if (!isProfilePage) {
+      const webApp = window.Telegram?.WebApp;
+      webApp?.ready();
+      webApp?.expand();
+      return;
+    }
+
     let isCancelled = false;
     const controller = new AbortController();
 
     const timerId = window.setTimeout(() => {
+      setStatus("loading");
+      setErrorMessage("");
+      setInitData("");
+
       const webApp = window.Telegram?.WebApp;
       const data = webApp?.initData;
 
@@ -110,7 +127,29 @@ export function TelegramAccessGate({ children }: Props) {
       controller.abort();
       window.clearTimeout(timerId);
     };
-  }, [retryCount]);
+  }, [isProfilePage, retryCount]);
+
+  if (!isProfilePage) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <aside className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
+          <CourseFormCallout />
+        </aside>
+        {children}
+
+        <Suspense
+          fallback={
+            <nav
+              aria-hidden="true"
+              className="h-16 shrink-0 border-t bg-background/95 pb-[env(safe-area-inset-bottom)]"
+            />
+          }
+        >
+          <Navbar />
+        </Suspense>
+      </div>
+    );
+  }
 
   // 1. Authentication is still being checked.
   if (status === "loading") {
@@ -200,6 +239,9 @@ export function TelegramAccessGate({ children }: Props) {
   return (
     <TelegramAuthProvider initData={initData}>
       <div className="flex min-h-0 flex-1 flex-col">
+        <aside className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
+          <CourseFormCallout />
+        </aside>
         {children}
 
         <Suspense

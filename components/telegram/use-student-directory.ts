@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { DirectoryStudent } from "@/lib/data/students";
 import { directoryResponseSchema } from "@/lib/validation/directory";
-import { useTelegramInitData } from "@/components/telegram/telegram-auth-context";
 
 type DirectoryState =
   | {
@@ -23,8 +22,6 @@ type DirectoryState =
   };
 
 export function useStudentDirectory() {
-  const initData = useTelegramInitData();
-
   const [state, setState] = useState<DirectoryState>({
     status: "loading",
     students: [],
@@ -38,16 +35,7 @@ export function useStudentDirectory() {
 
     async function loadStudents() {
       try {
-        if (!initData) {
-          throw new Error(
-            "Telegram authentication data is unavailable.",
-          );
-        }
-
         const response = await fetch("/api/students", {
-          headers: {
-            "x-telegram-init-data": initData,
-          },
           cache: "no-store",
           signal: controller.signal,
         });
@@ -58,16 +46,7 @@ export function useStudentDirectory() {
         if (!response.ok) {
           if (response.status === 503) {
             throw new Error(
-              "Group membership verification is temporarily unavailable. Please try again.",
-            );
-          }
-
-          if (
-            response.status === 401 ||
-            response.status === 403
-          ) {
-            throw new Error(
-              "Your Telegram session is no longer authorized. Reopen the Mini App and try again.",
+              "The directory is temporarily unavailable. Please try again.",
             );
           }
 
@@ -121,7 +100,7 @@ export function useStudentDirectory() {
       isCancelled = true;
       controller.abort();
     };
-  }, [initData, retryCount]);
+  }, [retryCount]);
 
   const retry = useCallback(() => {
     setState({
